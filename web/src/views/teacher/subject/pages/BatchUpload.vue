@@ -13,6 +13,10 @@
           <el-radio-button value="NEW">新题</el-radio-button>
           <el-radio-button value="WRONG">错题</el-radio-button>
         </el-radio-group>
+        <el-select v-if="uploadType === 'WRONG'" v-model="batchStudentId" placeholder="错题学生" style="width:150px">
+          <el-option v-for="s in studentList" :key="s.studentId" :label="s.studentName" :value="s.studentId" />
+        </el-select>
+        <span v-if="uploadType === 'WRONG' && !studentList.length" class="bu-shared">还没有关联学生，学生需先用你的 UID 关联</span>
         <span class="bu-shared">共享 <el-switch v-model="shared" /></span>
       </div>
     </div>
@@ -188,6 +192,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Loading } from '@element-plus/icons-vue'
 import { getKnowledgePoints } from '@/api/common/knowledge'
+import { getTeacherMathStudents } from '@/api/common/admin'
 import { uploadTeacherQuestion } from '@/api/common/questions'
 import { renderMarkdown } from '@/utils/markdown'
 import * as pdfjsImport from 'pdfjs-dist'
@@ -205,6 +210,8 @@ function goBack() {
 
 const uploadType = ref('NEW')      // NEW | WRONG
 const shared = ref(true)
+const studentList = ref([])        // 已通过 UID 关联到我的学生
+const batchStudentId = ref(null)   // 错题归属学生（选错题时必填，整批同一人）
 const processing = ref(false)
 const processedCount = ref(0)
 const totalPages = ref(0)
@@ -238,6 +245,8 @@ function clamp(v, min, max) { return Math.max(min, Math.min(v, max)) }
 
 function loadKps() { getKnowledgePoints({ subject: 'math', pageSize: 200 }).then(r => { kps.value = r?.list || [] }).catch(() => {}) }
 loadKps()
+function loadStudents() { getTeacherMathStudents().then(r => { studentList.value = Array.isArray(r) ? r : (r?.data ?? []) }).catch(() => {}) }
+loadStudents()
 
 function kpLabel(q) {
   return q.kpIds.map(id => kps.value.find(k => k.id === id)?.name).filter(Boolean).join('、') || '已选知识点'
@@ -606,6 +615,7 @@ function stripBase64Images(text) {
 async function submitBatch() {
   const selected = allQuestions.value.filter(q => q.selected)
   if (!selected.length) { ElMessage.warning('请先勾选要添加的题目'); return }
+  if (uploadType.value === 'WRONG' && !batchStudentId.value) { ElMessage.warning('请选择错题所属学生'); return }
   try { await ElMessageBox.confirm(`确认将 ${selected.length} 道题添加到题库？`, '批量入库', { confirmButtonText: '确认添加', cancelButtonText: '取消', type: 'info' }) } catch (e) { return }
   submitting.value = true
   let ok = 0, fail = 0
@@ -618,6 +628,7 @@ async function submitBatch() {
       await uploadTeacherQuestion({
         subject: 'math',
         type: uploadType.value,
+        studentId: uploadType.value === 'WRONG' ? batchStudentId.value : null,
         questionType: q.questionType,
         shared: shared.value,
         title: stripBase64Images(q.text),
