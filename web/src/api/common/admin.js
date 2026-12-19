@@ -13,6 +13,10 @@ export function createAdminTeacher(data)     { return http.post('/admin/teachers
 export function updateAdminTeacher(id, data) { return http.put(`/admin/teachers/${id}`, data) }
 export function deleteAdminTeacher(id)       { return http.delete(`/admin/teachers/${id}`) }
 
+// === 用户资产（智学点 / 会员） ===
+export function setAdminUserPoints(userId, points)       { return http.put(`/admin/users/${userId}/points`, { points }) }
+export function grantAdminUserMembership(userId, days)   { return http.put(`/admin/users/${userId}/membership`, { days }) }
+
 // === 概览统计 ===
 export function getAdminStats()              { return http.get('/admin/stats') }
 export function getAdminRealtimeStats()      { return http.get('/admin/stats/realtime') }
