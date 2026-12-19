@@ -26,6 +26,9 @@
           <el-select v-model="qTypeFilter" placeholder="来源" size="small" clearable>
             <el-option label="新题" value="NEW"/><el-option label="错题" value="WRONG"/>
           </el-select>
+          <el-select v-if="qTypeFilter === 'WRONG'" v-model="qStudentFilter" placeholder="错题学生" size="small" multiple collapse-tags clearable>
+            <el-option v-for="s in studentList" :key="s.studentId" :label="s.studentName" :value="String(s.studentId)"/>
+          </el-select>
           <el-select v-model="qQuestionType" placeholder="题型" size="small" clearable>
             <el-option label="选择题" value="选择题"/><el-option label="填空题" value="填空题"/><el-option label="计算题" value="计算题"/><el-option label="解答题" value="解答题"/>
           </el-select>
@@ -125,6 +128,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { getKnowledgePoints } from '@/api/common/knowledge'
 import { getTeacherQuestions } from '@/api/common/questions'
+import { getTeacherMathStudents } from '@/api/common/admin'
 import http from '@/api/request'
 import { renderMarkdown } from '@/utils/markdown'
 import { resolveStaticUrl } from '@/utils/url'
@@ -138,20 +142,23 @@ const usedQids = ref(new Set())
 const focusPi = ref(0); const focusSi = ref(0)
 const pageSheet = ref(null)
 
-const qSearch = ref(''); const qGradeFilter = ref(''); const qKpFilter = ref(null); const qTypeFilter = ref(''); const qQuestionType = ref('')
+const qSearch = ref(''); const qGradeFilter = ref(''); const qKpFilter = ref(null); const qTypeFilter = ref(''); const qStudentFilter = ref([]); const qQuestionType = ref('')
+const studentList = ref([])
 
 const filteredQuestions = computed(() => questions.value.filter(q => {
   if (qSearch.value && !(q.title||'').includes(qSearch.value)) return false
   if (qGradeFilter.value && q.gradeLevel !== qGradeFilter.value) return false
   if (qKpFilter.value && !(q.knowledgePointIds||'').split(',').includes(String(qKpFilter.value))) return false
   if (qTypeFilter.value && q.type !== qTypeFilter.value) return false
+  // 错题来源学生筛选：题目 studentId 需命中已选学生（错题才有 studentId）
+  if (qTypeFilter.value === 'WRONG' && qStudentFilter.value.length && !qStudentFilter.value.includes(String(q.studentId))) return false
   if (qQuestionType.value && q.questionType !== qQuestionType.value) return false
   return true
 }))
 
 // 试卷内容：按「板块」顺序平铺成一串内容块，再按页面可用高度流式分页
-// 一页可用高度 = 1122 - 上下各 60 padding = 1002，留 2px 余量避免裁切
-const PAGE_CONTENT_H = 1000
+// 一页可用高度 = 1122 - 上下各 45 padding = 1032，留 2px 余量避免裁切
+const PAGE_CONTENT_H = 1030
 const paperTitle = ref('数学试卷')
 const sections = ref([
   { title: '一、选择题', max: 8, questions: [] },
@@ -396,6 +403,7 @@ onMounted(async () => {
   if (presets.value.length) { currentPreset.value = presets.value[0].name; applyPreset(presets.value[0].name) }
   try { const r = await getKnowledgePoints({ subject:'math', pageSize:200 }); kps.value = r.list||[] } catch {}
   try { const r = await getTeacherQuestions({ subject:'math', pageSize:200 }); questions.value = (r.list||[]).map(q => ({...q})); for (const q of questions.value) { if (q.title) q._titleHtml = await renderMarkdown(q.title) } } catch {}
+  try { const r = await getTeacherMathStudents(); studentList.value = Array.isArray(r) ? r : (r?.data ?? []) } catch {}
   nextTick(measureBlocks)
   if (document.fonts?.ready) document.fonts.ready.then(() => measureBlocks()).catch(() => {})
 })
@@ -418,14 +426,14 @@ onMounted(async () => {
 .eb-right{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;align-items:center;gap:20px;background:#e0e0e0}
 .eb-pager{display:flex;align-items:center;gap:12px;flex-shrink:0}
 .eb-page-ind{font-size:13px;color:#555;min-width:80px;text-align:center}
-.eb-page-sheet{width:794px;height:1122px;flex-shrink:0;background:#fff;padding:60px 80px;box-shadow:0 2px 16px rgba(0,0,0,.1);font-family:SimSun,serif;color:#333;overflow:hidden}
+.eb-page-sheet{width:794px;height:1122px;flex-shrink:0;background:#fff;padding:45px 68px;box-shadow:0 2px 16px rgba(0,0,0,.1);font-family:SimSun,serif;color:#333;overflow:hidden}
 .eps-header{text-align:center;font-size:22px;font-weight:700;margin-bottom:8px;outline:none;padding:4px}
 .eps-header:focus{background:rgba(99,102,241,.06)}
 .eps-meta{display:flex;gap:16px;justify-content:center;font-size:14px;color:#555;align-items:center;margin-bottom:24px}
 .page-del{flex-shrink:0;margin-left:auto}
 /* 流式排版：页面内容由内容块按真实高度贪心分页而来 */
 .eb-flow{display:flex;flex-direction:column}
-.eb-measure{position:absolute;left:-99999px;top:0;width:634px;display:flex;flex-direction:column;font-family:SimSun,serif;color:#333;visibility:hidden;pointer-events:none}
+.eb-measure{position:absolute;left:-99999px;top:0;width:658px;display:flex;flex-direction:column;font-family:SimSun,serif;color:#333;visibility:hidden;pointer-events:none}
 .epss-block{border-radius:6px;transition:background .15s;cursor:pointer}
 .epss-block.focused{background:rgba(99,102,241,.05);box-shadow:0 0 0 2px rgba(99,102,241,.15)}
 .epss-head-block{padding:4px;margin-top:12px;margin-bottom:10px}
