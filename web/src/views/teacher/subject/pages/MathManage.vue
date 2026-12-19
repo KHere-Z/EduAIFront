@@ -248,7 +248,7 @@
     </el-dialog>
 
     <el-dialog v-model="showQDetail" title="题目详情" width="820px">
-      <div v-if="currentQ" class="q-detail"><el-row :gutter="20"><el-col :span="12"><h4>📷 原上传图片</h4><div class="img-box"><img v-if="currentQ.originalImageUrl" :src="imgUrl(currentQ.originalImageUrl)" class="detail-img"/><el-empty v-else description="无原图" :image-size="80"/></div><h4 class="mt-lg">🖼 配图</h4><div class="img-box"><img v-if="currentQ.diagramImageUrl" :src="imgUrl(currentQ.diagramImageUrl)" class="detail-img"/><el-empty v-else description="无配图" :image-size="60"/></div><div class="mt-sm" v-if="qIsOwner"><el-upload action="#" :auto-upload="false" :show-file-list="false" accept="image/*" @change="uploadDiagram"><el-button size="small">📁 上传配图</el-button></el-upload><el-button size="small" style="margin-left:8px" @click="openCropQDiagram">✂️ 裁剪原图</el-button></div></el-col><el-col :span="12"><h4>📝 AI 识别</h4><div v-if="!qIsOwner" class="text-box" v-html="currentQ._titleHtml || currentQ.title"></div><template v-else><div v-if="!currentQ._titleEditing"><div class="text-box" v-html="currentQ._titleHtml || currentQ.title"></div><el-button size="small" text type="primary" @click="currentQ._titleEditing=true">✏️ 编辑</el-button></div><div v-else><el-input v-model="currentQ.title" type="textarea" :rows="4" placeholder="编辑题目内容..."/><div style="margin-top:4px"><el-button size="small" type="primary" @click="confirmTitleEdit">✅ 确认</el-button></div></div></template><h4 class="mt-lg">🏷 知识点</h4><el-select v-model="currentQ.kpIds" multiple placeholder="选择" style="width:100%" :disabled="!qIsOwner"><el-option v-for="k in kps" :key="k.id" :label="k.name" :value="k.id"/></el-select><h4 class="mt-lg">📋 题型</h4><el-select v-model="currentQ.questionType" placeholder="选择题型" style="width:100%" :disabled="!qIsOwner"><el-option label="选择题" value="选择题"/><el-option label="填空题" value="填空题"/><el-option label="计算题" value="计算题"/><el-option label="解答题" value="解答题"/></el-select><h4 class="mt-lg">🔖 来源</h4><el-radio-group v-model="currentQ.type" :disabled="!qIsOwner || currentQ.source==='STUDENT'"><el-radio value="NEW">新题</el-radio><el-radio value="WRONG">错题</el-radio></el-radio-group><template v-if="currentQ.type==='WRONG'"><el-select v-model="currentQ.studentId" placeholder="选择错题学生" style="width:100%;margin-top:8px" :disabled="!qIsOwner || currentQ.source==='STUDENT'"><el-option v-for="s in studentList" :key="s.studentId" :label="s.studentName" :value="s.studentId"/></el-select><div v-if="!studentList.length" style="font-size:12px;color:#999;margin-top:4px">还没有关联学生：学生需在「个人中心 → 添加老师」用你的 UID 关联后才会出现在这里</div></template><h4 class="mt-lg">📊 难度</h4><el-select v-model="currentQ.difficulty" style="width:100%" :disabled="!qIsOwner"><el-option label="简单" value="EASY"/><el-option label="中等" value="MEDIUM"/><el-option label="困难" value="HARD"/></el-select><h4 class="mt-lg">👨‍🏫 老师解析</h4><div v-if="!qIsOwner" class="text-box" v-html="currentQ._taPreview || '暂无解析'"></div><template v-else><div v-if="!currentQ._taEditing" style="margin-bottom:8px"><div class="text-box" v-html="currentQ._taPreview || '暂无解析'"></div><el-button size="small" text type="primary" @click="currentQ._taEditing=true">✏️ 编辑</el-button></div><div v-else><el-input v-model="currentQ.teacherAnalysis" type="textarea" :rows="4" placeholder="输入文字解析...（可直接粘贴图片）" @paste="onTeacherPaste"/><div style="margin-top:4px"><el-button size="small" type="primary" @click="previewTeacherAnalysis(); currentQ._taEditing=false">✅ 确认</el-button></div></div></template><div v-if="qIsOwner && currentQ.source !== 'STUDENT'" style="margin-top:16px"><span style="font-size:14px;font-weight:600">🌐 共享</span><el-radio-group v-model="currentQ.shared" style="margin-left:8px"><el-radio :value="true">共享</el-radio><el-radio :value="false">私有</el-radio></el-radio-group></div><h4 class="mt-lg" v-if="currentQ.solution">📝 AI解答</h4><div class="text-box" v-if="currentQ.solution" v-html="currentQ._solutionHtml || currentQ.solution"></div><el-button v-if="qIsOwner" type="primary" size="small" class="mt-lg" @click="saveQDetail">保存修改</el-button></el-col></el-row></div>
+      <div v-if="currentQ" class="q-detail"><el-row :gutter="20"><el-col :span="12"><h4>📷 原上传图片</h4><div class="img-box"><img v-if="currentQ.originalImageUrl" :src="imgUrl(currentQ.originalImageUrl)" class="detail-img"/><el-empty v-else description="无原图" :image-size="80"/></div><h4 class="mt-lg">🖼 配图</h4><div class="img-box"><img v-if="currentQ.diagramImageUrl" :src="imgUrl(currentQ.diagramImageUrl)" class="detail-img"/><el-empty v-else description="无配图" :image-size="60"/></div><div class="mt-sm" v-if="qIsOwner"><el-upload action="#" :auto-upload="false" :show-file-list="false" accept="image/*" @change="uploadDiagram"><el-button size="small">📁 上传配图</el-button></el-upload><el-button size="small" style="margin-left:8px" @click="openCropQDiagram">✂️ 裁剪原图</el-button></div></el-col><el-col :span="12"><h4>📝 AI 识别</h4><div v-if="!qIsOwner" class="text-box" v-html="currentQ._titleHtml || currentQ.title"></div><template v-else><div v-if="!currentQ._titleEditing"><div class="text-box" v-html="currentQ._titleHtml || currentQ.title"></div><el-button size="small" text type="primary" @click="currentQ._titleEditing=true">✏️ 编辑</el-button></div><div v-else><el-input v-model="currentQ.title" type="textarea" :rows="4" placeholder="编辑题目内容..."/><div style="margin-top:4px"><el-button size="small" type="primary" @click="confirmTitleEdit">✅ 确认</el-button></div></div></template><h4 class="mt-lg">🏷 知识点</h4><el-select v-model="currentQ.kpIds" multiple placeholder="选择" style="width:100%" :disabled="!qIsOwner"><el-option v-for="k in kps" :key="k.id" :label="k.name" :value="k.id"/></el-select><h4 class="mt-lg">📋 题型</h4><el-select v-model="currentQ.questionType" placeholder="选择题型" style="width:100%" :disabled="!qIsOwner"><el-option label="选择题" value="选择题"/><el-option label="填空题" value="填空题"/><el-option label="计算题" value="计算题"/><el-option label="解答题" value="解答题"/></el-select><h4 class="mt-lg">🔖 来源</h4><el-radio-group v-model="currentQ.type" :disabled="!qIsOwner || currentQ.source==='STUDENT'"><el-radio value="NEW">新题</el-radio><el-radio value="WRONG">错题</el-radio></el-radio-group><template v-if="currentQ.type==='WRONG'"><el-select v-model="currentQ.studentId" placeholder="选择错题学生" style="width:100%;margin-top:8px" :disabled="!qIsOwner || currentQ.source==='STUDENT'"><el-option v-for="s in studentList" :key="s.studentId" :label="s.studentName" :value="s.studentId"/></el-select><div v-if="!studentList.length" style="font-size:12px;color:#999;margin-top:4px">还没有关联学生：学生需在「个人中心 → 添加老师」用你的 UID 关联后才会出现在这里</div></template><h4 class="mt-lg">📊 难度</h4><el-select v-model="currentQ.difficulty" style="width:100%" :disabled="!qIsOwner"><el-option label="简单" value="EASY"/><el-option label="中等" value="MEDIUM"/><el-option label="困难" value="HARD"/></el-select><h4 class="mt-lg">👨‍🏫 老师解析</h4><div v-if="!qIsOwner" class="text-box" v-html="currentQ._taPreview || '暂无解析'" @click="onTaPreviewClick"></div><template v-else><div v-if="!currentQ._taEditing" style="margin-bottom:8px"><div class="text-box" v-html="currentQ._taPreview || '暂无解析'" @click="onTaPreviewClick"></div><el-button size="small" text type="primary" @click="currentQ._taEditing=true">✏️ 编辑</el-button></div><div v-else><el-input v-model="currentQ.teacherAnalysis" type="textarea" :rows="4" placeholder="输入文字解析...（可直接粘贴图片到文本框）" @paste="onTeacherPaste"/><div class="ta-imgs" v-if="(currentQ._taImages||[]).length"><div v-for="(img,i) in currentQ._taImages" :key="i" class="ta-img-item"><img :src="imgUrl(img.url)" @click="previewHw=imgUrl(img.url);showPreviewHw=true"/><span class="ta-img-del" @click.stop="currentQ._taImages.splice(i,1)">✕</span></div></div><div style="margin-top:4px"><el-button size="small" type="primary" @click="confirmTaEdit">✅ 确认</el-button></div></div></template><div v-if="qIsOwner && currentQ.source !== 'STUDENT'" style="margin-top:16px"><span style="font-size:14px;font-weight:600">🌐 共享</span><el-radio-group v-model="currentQ.shared" style="margin-left:8px"><el-radio :value="true">共享</el-radio><el-radio :value="false">私有</el-radio></el-radio-group></div><h4 class="mt-lg" v-if="currentQ.solution">📝 AI解答</h4><div class="text-box" v-if="currentQ.solution" v-html="currentQ._solutionHtml || currentQ.solution"></div><el-button v-if="qIsOwner" type="primary" size="small" class="mt-lg" @click="saveQDetail">保存修改</el-button></el-col></el-row></div>
     </el-dialog>
 
     <el-dialog v-model="showCrop" title="✂️ 截图配图" width="820px" :close-on-click-modal="false" destroy-on-close>
@@ -579,7 +579,7 @@ const pagedQuestions=computed(()=>{
   const start=(qPage.value-1)*15; return filteredQuestions.value.slice(start,start+15)
 })
 async function viewQuestion(q){
-  currentQ.value={...q, type:(q.type||'NEW'), studentId:(q.studentId ?? null), kpIds:(q.knowledgePointIds||'').split(',').filter(Boolean).map(Number), shared:(q.source==='STUDENT'?false:(q.shared ?? true)), _taEditing:false, _titleEditing:false}
+  currentQ.value={...q, type:(q.type||'NEW'), studentId:(q.studentId ?? null), kpIds:(q.knowledgePointIds||'').split(',').filter(Boolean).map(Number), shared:(q.source==='STUDENT'?false:(q.shared ?? true)), _taImages: parseImageList(q.teacherAnalysisImage), _taEditing:false, _titleEditing:false}
   if (q.title) currentQ.value._titleHtml = await renderMarkdown(q.title)
   if (q.solution) currentQ.value._solutionHtml = await renderMarkdown(q.solution)
   // 如果老师解析为空，用 solution 兜底
@@ -594,12 +594,20 @@ async function onTeacherPaste(e) {
   for (const item of items) {
     if (item.type.startsWith('image/')) {
       e.preventDefault()
-      compressAndSetImg(item.getAsFile())
-      return
+      await compressAndPushTaImg(item.getAsFile())
     }
   }
 }
-async function uploadAnalysisImage(file){ if(!currentQ.value||!file.raw)return; compressAndSetImg(file.raw) }
+async function confirmTaEdit() {
+  if (!currentQ.value) return
+  currentQ.value._taEditing = false
+  await previewTeacherAnalysis()
+}
+// 预览里的图片点击放大（v-html 内容用事件委托命中 img）
+function onTaPreviewClick(e) {
+  const t = e?.target
+  if (t?.tagName === 'IMG' && t.src) { previewHw.value = t.src; showPreviewHw.value = true }
+}
 async function confirmTitleEdit() {
   if (!currentQ.value) return
   if (!(currentQ.value.title || '').trim()) { ElMessage.warning('题目内容不能为空'); return }
@@ -609,28 +617,18 @@ async function confirmTitleEdit() {
 async function previewTeacherAnalysis() {
   if (!currentQ.value) return
   let html = currentQ.value.teacherAnalysis ? await renderMarkdown(currentQ.value.teacherAnalysis) : ''
-  if (currentQ.value.teacherAnalysisImage) {
-    const src = currentQ.value.teacherAnalysisImage?.startsWith('data:') ? currentQ.value.teacherAnalysisImage : resolveStaticUrl(currentQ.value.teacherAnalysisImage||'')
-    html += `<img src="${src}" style="max-width:100%;max-height:200px;border-radius:8px;margin-top:8px"/>`
+  const imgs = currentQ.value._taImages || []
+  for (const img of imgs) {
+    const src = imgUrl(img.url)
+    if (src) html += `<img src="${src}" class="ta-preview-img" style="max-width:100%;max-height:200px;border-radius:8px;margin-top:8px;cursor:zoom-in;display:block"/>`
   }
   currentQ.value._taPreview = html || '暂无解析内容'
 }
-function compressAndSetImg(blob) {
-  const reader = new FileReader()
-  reader.onload = () => {
-    const img = new Image()
-    img.onload = () => {
-      const maxW = 800
-      let w = img.width, h = img.height
-      if (w > maxW) { h = Math.round(h * maxW / w); w = maxW }
-      const c = document.createElement('canvas'); c.width = w; c.height = h
-      c.getContext('2d').drawImage(img, 0, 0, w, h)
-      const dataUrl = c.toDataURL('image/jpeg', 0.7)
-      if (currentQ.value) { currentQ.value.teacherAnalysisImage = dataUrl; ElMessage.success('解析配图已上传') }
-    }
-    img.src = reader.result
-  }
-  reader.readAsDataURL(blob)
+async function compressAndPushTaImg(blob) {
+  if (!currentQ.value) return
+  const dataUrl = await blobToCompressedDataUrl(blob)
+  if (!currentQ.value._taImages) currentQ.value._taImages = []
+  currentQ.value._taImages.push({ url: dataUrl })
 }
 async function delQuestion(row){ try { await ElMessageBox.confirm('确认删除该题目？','删除',{type:'warning'}); await deleteTeacherQuestion(row.id); ElMessage.success('已删除'); loadQuestions(); qSelection.value=[] } catch(e) { if(e!=='cancel') ElMessage.error(e.message||'删除失败') } }
 async function batchDelQuestions(){ if(!qSelection.value.length)return; await ElMessageBox.confirm(`确认删除${qSelection.value.length}道题？`,"批量删除",{type:"warning"}); try { for(const q of qSelection.value){ await deleteTeacherQuestion(q.id) }; loadQuestions(); qSelection.value=[]; ElMessage.success("已删除") } catch(e) { ElMessage.error(e.message||"失败") } }
@@ -661,7 +659,7 @@ async function saveQDetail(){
       difficulty: currentQ.value.difficulty,
       teacherAnalysis: currentQ.value.teacherAnalysis,
       diagramImageUrl: currentQ.value.diagramImageUrl,
-      teacherAnalysisImage: currentQ.value.teacherAnalysisImage,
+      teacherAnalysisImage: (currentQ.value._taImages || []).map(i => i.url).join('\n'),
       diagramStatus: currentQ.value.diagramStatus
     })
     ElMessage.success('保存成功')
@@ -951,6 +949,7 @@ watch(upRawOcr, async (v) => { if (v) upPreviewHtml.value = await renderMarkdown
 .mb-lg{margin-bottom:var(--space-lg)}.mt-lg{margin-top:var(--space-lg)}.mt-sm{margin-top:8px}.filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .q-detail h4{font-size:14px;margin-bottom:6px}.img-box{background:var(--color-bg-alt);border-radius:8px;min-height:100px;display:flex;align-items:center;justify-content:center;overflow:hidden}.detail-img{max-width:100%;max-height:260px;object-fit:contain}
 .text-box{background:#F8FAFC;padding:10px;border-radius:8px;font-size:13px;line-height:1.6;color:#555;word-break:break-word;overflow-wrap:break-word}.text-box :deep(.katex){font-size:.9em}.d-solution{background:#F0FDF4;padding:12px;border-radius:8px;font-size:13px;line-height:1.8;white-space:pre-wrap;font-family:monospace}
+.ta-imgs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.ta-img-item{position:relative;width:80px;height:80px}.ta-img-item img{width:100%;height:100%;object-fit:cover;border-radius:6px;border:1px solid #eee;cursor:zoom-in}.ta-img-item:hover img{opacity:.85}.ta-img-del{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#EF4444;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:1}
 .kpr-upload{margin-bottom:8px}.kpr-list{display:flex;flex-direction:column;gap:6px}.kpr-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:var(--color-bg);border:1px solid var(--color-border-light)}.kpr-name{flex:1;font-size:13px;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kpr-size{font-size:11px;color:var(--text-muted)}
 .up-zone{border:2px dashed #ccc;border-radius:16px;padding:40px;text-align:center;cursor:pointer;transition:all .2s}.up-zone:hover{border-color:var(--color-primary);background:rgba(99,102,241,.04)}.up-icon{color:var(--color-primary);margin-bottom:8px}.up-zone p{font-size:14px;color:#888}.up-imgs{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.up-img-item{position:relative;width:80px;height:80px}.up-img-item img{width:100%;height:100%;object-fit:cover;border-radius:6px;border:1px solid #eee}.up-img-del{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#EF4444;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer}.up-preview-box{background:#F8FAFC;padding:12px;border-radius:8px;font-size:13px;line-height:1.8;min-height:40px}.up-preview-box :deep(.katex){font-size:.9em}
 .analyzing{text-align:center;padding:40px}.az-spinner{display:flex;gap:8px;justify-content:center;margin-bottom:12px}.spinner-dot{width:10px;height:10px;border-radius:50%;background:var(--color-primary);animation:dotPulse 1.4s infinite}.spinner-dot:nth-child(2){animation-delay:.2s}.spinner-dot:nth-child(3){animation-delay:.4s}@keyframes dotPulse{0%,80%,100%{transform:scale(.6);opacity:.5}40%{transform:scale(1);opacity:1}}
