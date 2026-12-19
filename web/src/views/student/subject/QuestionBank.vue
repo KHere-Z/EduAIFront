@@ -89,7 +89,7 @@
               <div class="rd-row"><span class="rd-label">🤖 AI 解答</span></div>
               <div class="rd-text solution" v-html="currentQ.solution || '暂无 AI 解答，分析后将自动补充'"></div>
               <div class="rd-row"><span class="rd-label">👨‍🏫 老师解析</span></div>
-              <div class="rd-text" style="background:#FFF8E1" v-html="currentQ._teacherAnalysisHtml || '老师暂未上传解析'"></div>
+              <div class="rd-text" style="background:#FFF8E1" v-html="currentQ._teacherAnalysisHtml || '老师暂未上传解析'" @click="onTaImageClick"></div>
               <div class="rd-row"><span class="rd-label">🎯 举一反三</span></div>
               <div class="similar-list"><div v-for="(q,i) in (currentQ.similarQuestions||[])" :key="i" class="similar-item" @click="goToSimilar(q)"><span class="si-num">{{ i+1 }}</span><span v-html="q._html"></span><span class="si-arrow">→</span></div><div v-if="!currentQ.similarQuestions?.length" class="rd-text" style="background:#FFF8E1;color:#999">暂无举一反三题目</div></div>
             </div>
@@ -107,6 +107,11 @@
         </div>
       </el-dialog>
     </template>
+
+    <!-- 老师解析图片放大预览（详情弹窗与开始做题共用） -->
+    <el-dialog v-model="zoomTa" title="老师解析图片" width="90%" :append-to-body="true" destroy-on-close>
+      <img v-if="taPreviewUrl" :src="taPreviewUrl" style="width:100%;max-height:80vh;object-fit:contain;border-radius:8px"/>
+    </el-dialog>
 
     <!-- ═══════════ 错题综合分析弹窗 ═══════════ -->
     <el-dialog v-model="showAnalysis" title="📊 错题综合分析报告" width="720px" :close-on-click-modal="false">
@@ -226,49 +231,14 @@
               </div>
             </div>
 
-            <!-- ── 答题区域（下半部分） ── -->
-            <div class="fs-answer-area" v-if="!fsSubmitted">
-              <!-- 上传答题图片 -->
-              <div class="fs-upload-wrap">
-                <label class="fs-upload-zone" v-if="!uploadedAnswerImg">
-                  <div class="fuz-icon">📷</div>
-                  <div class="fuz-text">点击上传答题图片</div>
-                  <div class="fuz-hint">支持 JPG、PNG，拍清楚即可</div>
-                  <input type="file" accept="image/*" hidden @change="onAnswerImgUpload" />
-                </label>
-                <div v-else class="fs-upload-preview">
-                  <img :src="uploadedAnswerImg" class="fup-img" />
-                  <el-button size="small" type="danger" plain @click="uploadedAnswerImg=''; uploadedAnswerFile=null">重新上传</el-button>
-                </div>
-              </div>
-
-              <!-- 提交按钮 -->
+            <!-- ── 查看老师解析 ── -->
+            <div class="fs-ta-area">
               <div class="fs-submit-row">
-                <el-button type="primary" size="large" @click="submitAnswer" :disabled="!canSubmit">
-                  ✅ 确认提交 · AI 批改
-                </el-button>
-                <el-button size="large" @click="saveAnswerOnly" :disabled="!canSubmit">
-                  💾 不批改，直接保存
-                </el-button>
+                <el-button type="primary" size="large" @click="toggleFsTeacher">👨‍🏫 查看老师解析</el-button>
               </div>
-            </div>
-
-            <!-- ── AI 批改结果 ── -->
-            <div class="fs-result-area" v-if="fsSubmitted && fsAiResult">
-              <div class="fsr-header">
-                <span class="fsr-title">🤖 AI 批改结果</span>
-                <el-tag :type="fsAiCorrect ? 'success' : 'danger'" size="small">{{ fsAiCorrect ? '✓ 回答正确' : '✗ 存在错误' }}</el-tag>
-              </div>
-              <div class="fsr-body" v-html="fsAiResult"></div>
-            </div>
-
-            <!-- ── 上次答题 ── -->
-            <div class="fs-last-answer" v-if="lastAnswerText||lastAnswerImage">
-              <div class="fsa-title">📋 上次答题 <span style="font-size:12px;color:#999;font-weight:400">（提交后保存）</span></div>
-              <div class="text-box" v-html="lastAnswerHtml" v-if="lastAnswerHtml"></div>
-              <div v-if="lastAnswerImage" class="fsa-img-wrap">
-                <img :src="lastAnswerImage" style="max-width:100%;max-height:200px;border-radius:8px"/>
-                <button class="fsa-img-del" title="删除上次答题" @click="deleteLastAnswer">×</button>
+              <div v-if="showFsTeacher" class="fs-ta-box">
+                <div v-if="fsTaHtml" class="rd-text fs-ta-text" v-html="fsTaHtml" @click="onTaImageClick"></div>
+                <div v-else class="fs-ta-empty">老师暂未上传解析</div>
               </div>
             </div>
 
@@ -311,22 +281,22 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from "element-plus"
 import { useRouter, useRoute } from 'vue-router'
 import { getStudentWrongQuestions, getStudentNewQuestions, getSimilarQuestions } from "@/api/common/questions"
+import { getKnowledgePoints } from "@/api/common/knowledge"
 import http from '@/api/request'
 import { renderMarkdown, sanitizeHtml } from '@/utils/markdown'
 import { resolveStaticUrl } from '@/utils/url'
+import { parseImageList } from '@/utils/images'
 const router = useRouter(); const route = useRoute()
 const tab = ref('wrong'); const filterKps = ref([]); const filterMastery = ref(''); const filterDiff = ref(''); const filterGrade = ref('')
-const showDetail = ref(false); const currentQ = ref(null); const zoomDiagram = ref(false); const isFullscreen = ref(false); const fsQuestion = ref(null); const showFsAnswer = ref(false); const showAnalysis = ref(false); const fsSolutionHtml = ref('')
+const showDetail = ref(false); const currentQ = ref(null); const zoomDiagram = ref(false); const zoomTa = ref(false); const taPreviewUrl = ref(''); const isFullscreen = ref(false); const fsQuestion = ref(null); const showFsAnswer = ref(false); const showAnalysis = ref(false); const fsSolutionHtml = ref('')
 let fsIdx = 0; const fsPool = ref([]); const fsActiveKp = ref(''); const fsKpList = ref([]); const completedSet = ref(new Set())
 const fsCompletedCount = computed(() => fsPool.value.filter(q => completedSet.value.has(q.id)).length)
 async function setFsQuestion(q) {
   if (q && q.title) q._titleHtml = await renderMarkdown(q.title)
   fsQuestion.value = q
-  // 切题时恢复该题的「上次答题」
-  const saved = q ? savedAnswers.get(q.id) : null
-  lastAnswerText.value = saved?.text || ''
-  lastAnswerImage.value = saved?.image || ''
-  lastAnswerHtml.value = ''
+  // 切题时收起老师解析
+  showFsTeacher.value = false
+  fsTaHtml.value = ''
 }
 watch([showFsAnswer, fsQuestion], async ([show, q]) => {
   if (!show || !q?.solution) return
@@ -336,7 +306,7 @@ watch([showFsAnswer, fsQuestion], async ([show, q]) => {
   text = text.split('\n').map(line => /\\[a-zA-Z]/.test(line) && !/\$/.test(line) ? `$$${line}$$` : line).join('\n')
   fsSolutionHtml.value = await renderMarkdown(text)
 })
-onMounted(async () => { try { const stageGrades = grades.value.join(','); const wr = await getStudentWrongQuestions({ subject:"math", pageSize:200 }); const nw = await getStudentNewQuestions({ subject:"math", gradeLevel:stageGrades, pageSize:200 }); const diffMap={EASY:{label:"简单",tag:"success"},MEDIUM:{label:"中等",tag:"warning"},HARD:{label:"困难",tag:"danger"}}; const mastMap={UNMASTERED:{label:"未掌握",tag:"danger"},FAMILIAR:{label:"熟悉中",tag:"warning"},MASTERED:{label:"已掌握",tag:"success"}}; const mapper = q => ({...q,kpNames:(q.knowledgePointNames||"").split(",").filter(Boolean) || [],diffTag:diffMap[q.difficulty]?.tag||"info",masteryTag:mastMap[q.mastery]?.tag||"info",masteryLabel:mastMap[q.mastery]?.label||"未掌握",date:q.createdAt?.slice(0,10)||""}); questions.value = [...(wr.list||[]).map(q=>mapper({...q,type:"WRONG"})), ...(nw.list||[]).map(q=>mapper({...q,type:"NEW"}))]; for (const q of questions.value) { if (q.lastAnswerImageUrl) savedAnswers.set(q.id, { image: q.lastAnswerImageUrl, text: '' }); if (q.title) q._titleHtml = await renderMarkdown(q.title) } } catch {} })
+onMounted(async () => { try { const stageGrades = grades.value.join(','); const wr = await getStudentWrongQuestions({ subject:"math", pageSize:200 }); const nw = await getStudentNewQuestions({ subject:"math", gradeLevel:stageGrades, pageSize:200 }); const diffMap={EASY:{label:"简单",tag:"success"},MEDIUM:{label:"中等",tag:"warning"},HARD:{label:"困难",tag:"danger"}}; const mastMap={UNMASTERED:{label:"未掌握",tag:"danger"},FAMILIAR:{label:"熟悉中",tag:"warning"},MASTERED:{label:"已掌握",tag:"success"}}; const mapper = q => ({...q,kpNames:(q.knowledgePointNames||"").split(",").filter(Boolean) || [],diffTag:diffMap[q.difficulty]?.tag||"info",masteryTag:mastMap[q.mastery]?.tag||"info",masteryLabel:mastMap[q.mastery]?.label||"未掌握",date:q.createdAt?.slice(0,10)||""}); questions.value = [...(wr.list||[]).map(q=>mapper({...q,type:"WRONG"})), ...(nw.list||[]).map(q=>mapper({...q,type:"NEW"}))]; for (const q of questions.value) { if (q.title) q._titleHtml = await renderMarkdown(q.title) } } catch {} })
 const elapsed = ref('00:00'); let timer = null; let seconds = 0
 import { useAuthStore } from '@/store/auth'
 const auth = useAuthStore()
@@ -372,97 +342,23 @@ const questions = ref([
     similarQuestions:['已知 x²+2kx+k²-4=0 有两个不等实根,求k'] }
 ])
 
-// ═══════════ 答题相关状态 ═══════════
-const fsSubmitted = ref(false)
-const fsAiResult = ref('')
-const fsAiCorrect = ref(false)
-const lastAnswerText = ref('')
-const lastAnswerImage = ref('')
-const lastAnswerHtml = ref('')
-watch([lastAnswerText], async ([v]) => { if (v) lastAnswerHtml.value = await renderMarkdown(v) })
-const uploadedAnswerImg = ref('')
-const uploadedAnswerFile = ref(null)
-// 每个题目「上次答题」会话级缓存（questionId -> { image, text }），
-// 用于再次回到该题时展示上一次提交的答案（只保留最近一次，覆盖式）
-const savedAnswers = new Map()
+// ═══════════ 开始做题：查看老师解析 ═══════════
 const zoomFsDiagram = ref(false)
-
-const canSubmit = computed(() => !!uploadedAnswerImg.value && !!uploadedAnswerFile.value)
-
-// ═══════════ 提交 & AI 批改 ═══════════
-function onAnswerImgUpload(e) {
-  const f = e.target.files?.[0]
-  if (f) { uploadedAnswerFile.value = f; uploadedAnswerImg.value = URL.createObjectURL(f) }
-  e.target.value = ''
-}
-
-async function submitAnswer() {
-  if (!canSubmit.value || !fsQuestion.value) return
-
-  // 智学点消耗检查（5 点）
-  try {
-    const pts = await http.get('/user/points')
-    const balance = pts?.points ?? pts?.data?.points ?? 0
-    if (balance < 5) {
-      ElMessageBox.confirm(`智学点不足！当前余额 ${balance} 点，本次 AI 批改需消耗 5 点。是否前往充值？`, '智学点不足', { confirmButtonText:'去充值', cancelButtonText:'取消', type:'warning' })
-        .then(() => router.push('/' + (route.path.startsWith('/teacher') ? 'teacher' : 'student') + '/recharge'))
-      return
-    }
-    await ElMessageBox.confirm(`本次 AI 批改将消耗 5 智学点（当前余额 ${balance} 点），是否继续？`, '确认消耗', { confirmButtonText:'确认批改', cancelButtonText:'取消', type:'info' })
-  } catch (e) { if (e !== 'confirm') return }
-
-  ElMessage.info('AI 正在批改你的答案…')
-
-  // 保存「上次答题」图片（本地展示）
-  lastAnswerImage.value = uploadedAnswerImg.value
-  lastAnswerText.value = ''
-  savedAnswers.set(fsQuestion.value.id, { image: uploadedAnswerImg.value, text: '' })
-
-  // 提交 AI 批改（multipart，字段名必须是 file）
-  const fd = new FormData()
-  fd.append('file', uploadedAnswerFile.value)
-  try {
-    const res = await http.post(`/student/questions/${fsQuestion.value.id}/grade`, fd)
-    // res 已由拦截器解包为 { correct, result, cached }
-    fsAiCorrect.value = res.correct
-    fsAiResult.value = await renderMarkdown(res.result || '')
-    fsSubmitted.value = true
-    if (res.cached) ElMessage.info('该题已批改过，本次未扣智学点')
-  } catch (e) {
-    // 会员专享(40011)/智学点不足：拦截器已弹错误，这里补跳充值引导
-    handleRechargeableError(e)
+const showFsTeacher = ref(false)
+const fsTaHtml = ref('')
+async function buildFsTaHtml() {
+  const q = fsQuestion.value
+  if (!q) { fsTaHtml.value = ''; return }
+  let html = q.teacherAnalysis ? await renderMarkdown(q.teacherAnalysis) : ''
+  for (const img of parseImageList(q.teacherAnalysisImage)) {
+    const src = resolveStaticUrl(img.url)
+    if (src) html += `<img src="${src}" class="ta-zoomable" style="max-width:100%;max-height:240px;border-radius:8px;margin-top:8px;cursor:zoom-in;display:block"/>`
   }
+  fsTaHtml.value = html
 }
-
-// 不批改、直接保存答案（后端持久化 + 会话级「上次答题」缓存）
-async function saveAnswerOnly() {
-  if (!canSubmit.value || !fsQuestion.value) return
-  const fd = new FormData()
-  fd.append('file', uploadedAnswerFile.value)
-  try {
-    const res = await http.post(`/student/questions/${fsQuestion.value.id}/answer`, fd)
-    // 用后端返回的图片 URL（跨刷新持久化），而非本地 blob URL
-    const img = res?.answerImageUrl || uploadedAnswerImg.value
-    savedAnswers.set(fsQuestion.value.id, { image: img, text: res?.answerText || '' })
-    lastAnswerImage.value = img
-    lastAnswerText.value = res?.answerText || ''
-    uploadedAnswerImg.value = ''
-    uploadedAnswerFile.value = null
-    ElMessage.success('答案已保存（未批改）')
-  } catch (e) {
-    handleRechargeableError(e)
-  }
-}
-
-// 删除当前题的「上次答题」
-function deleteLastAnswer() {
-  if (!fsQuestion.value) return
-  savedAnswers.delete(fsQuestion.value.id)
-  lastAnswerImage.value = ''
-  lastAnswerText.value = ''
-  lastAnswerHtml.value = ''
-  // 后端删除（尚未实现 DELETE 接口，当前仅本会话生效）
-  http.delete(`/student/questions/${fsQuestion.value.id}/answer`).catch(() => {})
+async function toggleFsTeacher() {
+  showFsTeacher.value = !showFsTeacher.value
+  if (showFsTeacher.value) await buildFsTaHtml()
 }
 
 function updateFsMastery() {
@@ -483,6 +379,40 @@ function updateFsMastery() {
 }
 
 // ═══════════ 原有逻辑 ═══════════
+// 题目本身基本不标 gradeLevel，年级信息挂在知识点上：按 knowledgePointIds → 知识点的 gradeLevel 映射筛
+const kpGradeById = ref({})
+const kpGradeByName = ref({})
+async function loadKpGrades() {
+  try {
+    const r = await getKnowledgePoints({ subject: 'math', pageSize: 200 })
+    const list = r?.list || r || []
+    const byId = {}; const byName = {}
+    for (const k of list) {
+      if (k.id != null) byId[String(k.id)] = k.gradeLevel || ''
+      if (k.name && k.gradeLevel) {
+        if (!byName[k.name]) byName[k.name] = []
+        if (!byName[k.name].includes(k.gradeLevel)) byName[k.name].push(k.gradeLevel)
+      }
+    }
+    kpGradeById.value = byId
+    kpGradeByName.value = byName
+  } catch {}
+}
+onMounted(loadKpGrades)
+// 一道题可能挂多个知识点、跨多个年级：任一知识点命中所选年级即算命中
+function qGradeLevels(q) {
+  const set = new Set()
+  const ids = String(q.knowledgePointIds || '').split(',').map(s => s.trim()).filter(Boolean)
+  for (const id of ids) { const g = kpGradeById.value[id]; if (g) set.add(g) }
+  if (!set.size) {
+    for (const n of (q.kpNames || [])) {
+      for (const g of (kpGradeByName.value[n] || [])) set.add(g)
+    }
+  }
+  // 兜底：老数据 / 示例数据里题目自带年级
+  if (!set.size && q.gradeLevel) set.add(q.gradeLevel)
+  return set
+}
 const allKps = computed(() => [...new Set(questions.value.flatMap(q=>q.kpNames||[]))].sort())
 function toggleKp(kp) { const i=filterKps.value.indexOf(kp); i>=0?filterKps.value.splice(i,1):filterKps.value.push(kp) }
 
@@ -493,7 +423,7 @@ const filteredQuestions = computed(() => questions.value.filter(q => {
   if (filterKps.value.length && !filterKps.value.some(kp=>qKps.includes(kp))) return false
   if (filterMastery.value && q.mastery !== filterMastery.value) return false
   if (filterDiff.value && q.difficulty !== filterDiff.value) return false
-  if (filterGrade.value && q.gradeLevel !== filterGrade.value) return false
+  if (filterGrade.value && !qGradeLevels(q).has(filterGrade.value)) return false
   return true
 }))
 
@@ -602,16 +532,25 @@ async function viewQuestion(q) {
   }
   currentQ.value.analysis = await cleanAndRender(q.analysis)
   currentQ.value.solution = await cleanAndRender(q.solution)
-  // 老师解析：文本 + 图片合并
+  // 老师解析：文本 + 多图合并（图片可点击放大）
   if (q.teacherAnalysis || q.teacherAnalysisImage) {
     let taHtml = q.teacherAnalysis ? await renderMarkdown(q.teacherAnalysis) : ''
-    if (q.teacherAnalysisImage) taHtml += `<img src="${resolveStaticUrl(q.teacherAnalysisImage)}" style="max-width:100%;max-height:200px;border-radius:8px;margin-top:8px"/>`
+    const taImgs = parseImageList(q.teacherAnalysisImage)
+    for (const img of taImgs) {
+      const src = resolveStaticUrl(img.url)
+      if (src) taHtml += `<img src="${src}" class="ta-zoomable" style="max-width:100%;max-height:200px;border-radius:8px;margin-top:8px;cursor:zoom-in;display:block"/>`
+    }
     currentQ.value._teacherAnalysisHtml = taHtml
   } else {
     currentQ.value._teacherAnalysisHtml = '老师暂未上传解析'
   }
   showDetail.value = true
   currentQ.value._idx = filteredList.value.findIndex(x=>x.id===q.id)
+}
+// 老师解析里的图片点击放大（v-html 内容用事件委托命中 img）
+function onTaImageClick(e) {
+  const t = e?.target
+  if (t?.tagName === 'IMG' && t.src) { taPreviewUrl.value = t.src; zoomTa.value = true }
 }
 function goToSimilar(q) { sessionStorage.setItem("qb_focus_question", q.title); showDetail.value = false; enterFullscreen() }
 function goNextQuestion() {
@@ -674,10 +613,7 @@ function handleRechargeableError(e) {
 function enterFullscreen() {
   isFullscreen.value = true; seconds = 0; elapsed.value = '00:00'; fsIdx = 0; showFsAnswer.value = false
   completedSet.value = new Set(filteredQuestions.value.filter(q => q.mastery === 'MASTERED' || q.completed).map(q => q.id))
-  // 重置答题状态
-  fsSubmitted.value = false
-  fsAiResult.value = ''
-  uploadedAnswerImg.value = ''
+  showFsTeacher.value = false; fsTaHtml.value = ''
   timer = setInterval(() => { seconds++; const m=Math.floor(seconds/60).toString().padStart(2,'0'); const s=(seconds%60).toString().padStart(2,'0'); elapsed.value=`${m}:${s}` }, 1000)
   const pool = filteredQuestions.value
   const kpMap = {}
@@ -689,13 +625,12 @@ function enterFullscreen() {
 }
 function selectFsKp(kpName) {
   fsActiveKp.value = kpName; fsIdx = 0; showFsAnswer.value = false
-  resetAnswerState()
+  resetTeacherView()
   fsPool.value = filteredQuestions.value.filter(q => q.kpNames.includes(kpName))
   setFsQuestion(fsPool.value.length ? fsPool.value[0] : null)
 }
-function resetAnswerState() {
-  fsSubmitted.value = false; fsAiResult.value = ''
-  uploadedAnswerImg.value = ''; uploadedAnswerFile.value = null
+function resetTeacherView() {
+  showFsTeacher.value = false; fsTaHtml.value = ''
 }
 function exitFullscreen() { isFullscreen.value = false; clearInterval(timer); document.removeEventListener('keydown', onKeyDown) }
 function onKeyDown(e) { if (e.key === 'Escape') exitFullscreen() }
@@ -704,7 +639,7 @@ function nextFsQuestion(mastery) {
   fsGoNext()
 }
 function fsGoNext() {
-  showFsAnswer.value = false; resetAnswerState(); fsIdx++
+  showFsAnswer.value = false; resetTeacherView(); fsIdx++
   const pool = fsActiveKp.value ? fsPool.value : filteredQuestions.value
   setFsQuestion(fsIdx < pool.length ? pool[fsIdx] : null)
   if (!fsQuestion.value) exitFullscreen()
@@ -839,6 +774,12 @@ function fsGoNext() {
 
 /* 提交行 */
 .fs-submit-row { text-align: center; padding: 12px 0 4px; flex-shrink: 0; }
+
+/* 查看老师解析 */
+.fs-ta-area { background: rgba(255,255,255,.8); border-radius: 16px; padding: 4px 20px 16px; flex-shrink: 0; }
+.fs-ta-box { margin-top: 4px; max-height: 46vh; overflow-y: auto; }
+.fs-ta-text { background: #FFF8E1; white-space: normal; margin-bottom: 0; }
+.fs-ta-empty { text-align: center; color: #999; font-size: 13px; padding: 14px 0; }
 
 /* AI 批改结果 */
 .fs-result-area { background: rgba(255,255,255,.85); border-radius: 16px; padding: 16px 20px; flex-shrink: 0; }
