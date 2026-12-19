@@ -52,40 +52,27 @@
           <el-button size="small" text type="danger" @click="delPage(focusPi)">🗑 删除本页</el-button>
         </div>
         <div class="eb-page-sheet" ref="pageSheet">
-          <template v-if="focusPi === 0">
-            <div class="eps-header" contenteditable @input="e => pages[0].title = e.target.innerText">{{ pages[0].title || '数学试卷' }}</div>
-            <div class="eps-meta">
-              <span>姓名：________</span><span>班级：________</span><span>得分：________</span>
-            </div>
-            <div v-for="(section, si) in pages[0].sections" :key="si" class="eps-section" :class="{focused: focusSi===si}" @click.stop="focusSi=si">
-              <div class="epss-head" contenteditable @input="e => pages[0].sections[si].title = e.target.innerText">
-                {{ section.title }}
-                <span class="epss-count" v-if="section.max">({{ section.questions.length }}/{{ section.max }})</span>
-                <span class="epss-full" v-if="section.max && section.questions.length >= section.max">已满</span>
-              </div>
-              <div class="epss-questions">
-                <div v-for="(q, qi) in section.questions" :key="qi" class="epss-q">
-                  <span class="epss-q-num">{{ qi + 1 }}.</span>
-                  <div class="epss-q-main">
-                    <span class="epss-q-text" contenteditable @input="e => pages[0].sections[si].questions[qi].title = e.target.innerText" v-html="q._titleHtml||q.title"/>
-                    <img v-if="q.diagramImageUrl" :src="imgUrl(q.diagramImageUrl)" class="epss-q-img"/>
-                  </div>
-                  <el-button size="small" text type="danger" class="epss-q-del" @click="removeQuestion(0, si, qi)">✕</el-button>
+          <div class="eb-flow">
+            <template v-for="b in (pages[focusPi] || [])" :key="b.key">
+              <div v-if="b.type === 'title'" class="eps-header" contenteditable @keydown.enter.prevent @blur="onExamTitleBlur">{{ paperTitle || '数学试卷' }}</div>
+              <div v-else-if="b.type === 'header'" class="epss-block epss-head-block" :class="{focused: focusSi===b.si}" @click.stop="focusSi=b.si">
+                <div class="epss-head">
+                  <span class="epss-head-title" contenteditable @keydown.enter.prevent @blur="e => onSectionTitleBlur(b.si, e)">{{ sections[b.si].title }}</span>
+                  <span class="epss-count" v-if="sections[b.si].max">({{ sections[b.si].questions.length }}/{{ sections[b.si].max }})</span>
+                  <span class="epss-full" v-if="sections[b.si].max && sections[b.si].questions.length >= sections[b.si].max">已满</span>
                 </div>
-                <div class="epss-empty" v-if="!section.questions.length">点击左侧题目添加到此处</div>
+                <div class="epss-empty" v-if="!sections[b.si].questions.length">点击左侧题目添加到此处</div>
               </div>
-            </div>
-          </template>
-          <template v-else>
-            <div v-for="(item, idx) in flatQuestions" :key="idx" class="epss-q">
-              <span class="epss-q-num">{{ idx + 1 }}.</span>
-              <div class="epss-q-main">
-                <span class="epss-q-text" contenteditable @input="e => pages[focusPi].sections[item.si].questions[item.qi].title = e.target.innerText" v-html="item.q._titleHtml||item.q.title"/>
-                <img v-if="item.q.diagramImageUrl" :src="imgUrl(item.q.diagramImageUrl)" class="epss-q-img"/>
+              <div v-else class="epss-block epss-q" :class="{focused: focusSi===b.si}" @click.stop="focusSi=b.si">
+                <span class="epss-q-num">{{ b.number }}.</span>
+                <div class="epss-q-main">
+                  <span class="epss-q-text" contenteditable @keydown.enter.prevent @blur="e => onQuestionBlur(b.si, b.qi, e)" v-html="b.q._titleHtml||b.q.title"/>
+                  <img v-if="b.q.diagramImageUrl" :src="imgUrl(b.q.diagramImageUrl)" class="epss-q-img"/>
+                </div>
+                <el-button size="small" text type="danger" class="epss-q-del" @click.stop="removeQuestion(b.si, b.qi)">✕</el-button>
               </div>
-              <el-button size="small" text type="danger" class="epss-q-del" @click="removeQuestion(focusPi, item.si, item.qi)">✕</el-button>
-            </div>
-          </template>
+            </template>
+          </div>
         </div>
       </div>
     </div>
@@ -107,15 +94,38 @@
         <el-button type="primary" @click="saveStructPreset">💾 保存并应用</el-button>
       </template>
     </el-dialog>
+
+    <!-- 离屏测量：与试卷同宽同字体，按真实高度做流式分页 -->
+    <div class="eb-measure" ref="measureEl" aria-hidden="true">
+      <template v-for="b in blocks" :key="b.key">
+        <div v-if="b.type === 'title'" class="eps-header">{{ paperTitle || '数学试卷' }}</div>
+        <div v-else-if="b.type === 'header'" class="epss-block epss-head-block">
+          <div class="epss-head">
+            <span class="epss-head-title">{{ sections[b.si].title }}</span>
+            <span class="epss-count" v-if="sections[b.si].max">({{ sections[b.si].questions.length }}/{{ sections[b.si].max }})</span>
+            <span class="epss-full" v-if="sections[b.si].max && sections[b.si].questions.length >= sections[b.si].max">已满</span>
+          </div>
+          <div class="epss-empty" v-if="!sections[b.si].questions.length">点击左侧题目添加到此处</div>
+        </div>
+        <div v-else class="epss-block epss-q">
+          <span class="epss-q-num">{{ b.number }}.</span>
+          <div class="epss-q-main">
+            <span class="epss-q-text" v-html="b.q._titleHtml||b.q.title"/>
+            <img v-if="b.q.diagramImageUrl" :src="imgUrl(b.q.diagramImageUrl)" class="epss-q-img" @load="measureBlocks"/>
+          </div>
+        </div>
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { getKnowledgePoints } from '@/api/common/knowledge'
 import { getTeacherQuestions } from '@/api/common/questions'
+import http from '@/api/request'
 import { renderMarkdown } from '@/utils/markdown'
 import { resolveStaticUrl } from '@/utils/url'
 
@@ -139,34 +149,110 @@ const filteredQuestions = computed(() => questions.value.filter(q => {
   return true
 }))
 
-// 试卷结构
-const pages = ref([{ title: '数学试卷', sections: [
+// 试卷内容：按「板块」顺序平铺成一串内容块，再按页面可用高度流式分页
+// 一页可用高度 = 1122 - 上下各 60 padding = 1002，留 2px 余量避免裁切
+const PAGE_CONTENT_H = 1000
+const paperTitle = ref('数学试卷')
+const sections = ref([
   { title: '一、选择题', max: 8, questions: [] },
   { title: '二、填空题', max: 8, questions: [] },
   { title: '三、解答题', max: 13, questions: [] },
-] }])
+])
+const blockHeights = ref({})
+const measureEl = ref(null)
 
-// 后续页：跨 section 展平成连续编号的题目列表（无分区标题）
-const flatQuestions = computed(() => {
-  const out = []
-  if (focusPi.value === 0) return out
-  const page = pages.value[focusPi.value]
-  if (!page) return out
-  page.sections.forEach((s, si) => s.questions.forEach((q, qi) => out.push({ q, si, qi })))
-  return out
+// 流式内容块：试卷标题 → 每个板块的标题块 + 该板块各题（题号全卷连续）
+const blocks = computed(() => {
+  const list = [{ type: 'title', key: 'title' }]
+  let n = 0
+  sections.value.forEach((s, si) => {
+    list.push({ type: 'header', key: `h-${si}`, si })
+    s.questions.forEach((q, qi) => { n++; list.push({ type: 'question', key: `q-${si}-${qi}`, si, qi, q, number: n }) })
+  })
+  return list
 })
 
-function addToPaper(q) {
+// 贪心分页：块放不下就换页；题型标题与它的第一道题不拆开（标题在页尾放不下时一起顺延）
+function layoutPages(list, heights, H) {
+  const out = []
+  let page = []
+  let used = 0
+  const flush = () => { if (page.length) { out.push(page); page = []; used = 0 } }
+  for (const b of list) {
+    const h = heights[b.key] || 0
+    if (used + h > H && page.length) {
+      const last = page[page.length - 1]
+      // 上一块是题型标题、当前是它的第一道题且放不下：把标题一起带到下一页
+      if (last.type === 'header' && b.type === 'question' && last.si === b.si && page.length > 1) {
+        const lh = heights[last.key] || 0
+        page.pop()
+        flush()
+        page.push(last); used = lh
+      } else {
+        flush()
+      }
+    }
+    page.push(b)
+    used += h
+  }
+  flush()
+  return out.length ? out : [[]]
+}
+
+const pages = computed(() => layoutPages(blocks.value, blockHeights.value, PAGE_CONTENT_H))
+watch(() => pages.value.length, n => { if (focusPi.value >= n) focusPi.value = Math.max(0, n - 1) })
+watch(blocks, () => { measureBlocks() })
+
+// 用离屏容器量每块真实高度（含上下 margin，flex 列内 margin 不折叠）
+async function measureBlocks() {
+  await nextTick()
+  const el = measureEl.value
+  if (!el) return
+  const heights = {}
+  Array.from(el.children).forEach((node, i) => {
+    const b = blocks.value[i]
+    if (!b) return
+    const cs = window.getComputedStyle(node)
+    heights[b.key] = node.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0)
+  })
+  blockHeights.value = heights
+}
+
+// 标题/题干编辑统一在 blur 时提交，避免边输入边回写响应式导致光标跳回开头（表现为多字/颠倒）
+function onExamTitleBlur(e) {
+  const t = (e.target.innerText || '').trim()
+  paperTitle.value = t || '数学试卷'
+  measureBlocks()
+}
+function onSectionTitleBlur(si, e) {
+  const title = (e.target.innerText || '').trim()
+  if (!title) return
+  sections.value[si].title = title
+  measureBlocks()
+}
+async function onQuestionBlur(si, qi, e) {
+  const q = sections.value[si]?.questions?.[qi]
+  if (!q) return
+  const text = e.target.innerText
+  if (!text || !text.trim()) return
+  q.title = text
+  q._titleHtml = await renderMarkdown(text)
+  await measureBlocks()
+}
+
+async function addToPaper(q) {
   if (usedQids.value.has(q.id)) return
-  const pi = Math.min(focusPi.value, pages.value.length - 1)
-  const si = Math.min(focusSi.value, pages.value[pi].sections.length - 1)
-  const sec = pages.value[pi].sections[si]
+  const si = Math.max(0, Math.min(focusSi.value, sections.value.length - 1))
+  const sec = sections.value[si]
   if (sec.max && sec.questions.length >= sec.max) { ElMessage.warning(`「${sec.title}」已满`); return }
   usedQids.value.add(q.id)
   sec.questions.push({ ...q })
-  pages.value = [...pages.value]
   usedQids.value = new Set(usedQids.value)
-  nextTick(() => checkOverflow())
+  const newKey = `q-${si}-${sec.questions.length - 1}`
+  await measureBlocks()
+  // 跳到新题所在页（题被挤到下一页时也跟过去），方便继续添加
+  const pi = pages.value.findIndex(p => p.some(b => b.key === newKey))
+  if (pi >= 0) focusPi.value = pi
 }
 
 function imgUrl(url) {
@@ -177,27 +263,29 @@ function imgUrl(url) {
   return url
 }
 
-function removeQuestion(pi, si, qi) {
-  const q = pages.value[pi].sections[si].questions[qi]
+function removeQuestion(si, qi) {
+  const sec = sections.value[si]
+  const q = sec?.questions?.[qi]
+  if (!q) return
   if (q.id) usedQids.value.delete(q.id)
-  pages.value[pi].sections[si].questions.splice(qi, 1)
-  pages.value = [...pages.value]
+  sec.questions.splice(qi, 1)
   usedQids.value = new Set(usedQids.value)
+  measureBlocks()
 }
 
-function addBlankPage() {
-  const src = pages.value[0]
-  pages.value.push({ title: '', sections: src.sections.map(s => ({ title: s.title, max: s.max, questions: [] })) })
-  pages.value = [...pages.value]
-}
-
+// 删除当前页所有题目（页是流式分页算出来的，删页 = 删掉落在该页的题）
 function delPage(pi) {
   if (pages.value.length <= 1) return
-  pages.value[pi].sections.forEach(s => s.questions.forEach(q => { if (q.id) usedQids.value.delete(q.id) }))
-  pages.value.splice(pi, 1)
-  pages.value = [...pages.value]
+  const targets = (pages.value[pi] || []).filter(b => b.type === 'question').map(b => ({ si: b.si, qi: b.qi }))
+  targets.sort((a, b) => b.si - a.si || b.qi - a.qi)
+  for (const { si, qi } of targets) {
+    const q = sections.value[si]?.questions?.[qi]
+    if (!q) continue
+    if (q.id) usedQids.value.delete(q.id)
+    sections.value[si].questions.splice(qi, 1)
+  }
   usedQids.value = new Set(usedQids.value)
-  if (focusPi.value >= pages.value.length) focusPi.value = pages.value.length - 1
+  measureBlocks()
 }
 
 // 预设
@@ -221,9 +309,10 @@ function savePresets() { localStorage.setItem(PRESET_KEY, JSON.stringify(presets
 function applyPreset(name) {
   const p = presets.value.find(p => p.name === name)
   if (!p) return
-  pages.value = [{ title:'数学试卷', sections: p.sections.map(s => ({ title:s.title, max:s.max, questions:[] })) }]
+  sections.value = p.sections.map(s => ({ title: s.title, max: s.max, questions: [] }))
+  paperTitle.value = '数学试卷'
   focusPi.value = 0; focusSi.value = 0
-  pages.value = [...pages.value]
+  measureBlocks()
 }
 
 function openStruct() {
@@ -245,48 +334,47 @@ function saveStructPreset() {
   showStructDialog.value = false
 }
 
-async function checkOverflow() {
-  await nextTick()
-  const el = pageSheet.value
-  if (!el || el.scrollHeight <= el.clientHeight + 40) return
-  const pi = focusPi.value
-  const page = pages.value[pi]
-  let lastQ = null, lastSi = -1
-  for (let si = page.sections.length - 1; si >= 0; si--) {
-    if (page.sections[si].questions.length) { lastQ = page.sections[si].questions.pop(); lastSi = si; break }
-  }
-  if (!lastQ) return
-  const src = pages.value[0]
-  if (!pages.value[pi + 1]) pages.value.push({ title: '', sections: src.sections.map(s => ({ title: s.title, max: s.max, questions: [] })) })
-  pages.value[pi + 1].sections[lastSi].questions.unshift(lastQ)
-  pages.value = [...pages.value]
-  await nextTick()
-  checkOverflow()
-}
-
 function prevPage() { if (focusPi.value > 0) focusPi.value-- }
 function nextPage() { if (focusPi.value < pages.value.length - 1) focusPi.value++ }
+
+// 按当前分页结果生成导出 payload。
+// 板块跨页延续时，续页不再重复题型标题（title 传空串，后端跳过板块标题渲染）
+function buildPdfPayload() {
+  return {
+    title: paperTitle.value || '数学试卷',
+    pages: pages.value.map(pageBlocks => {
+      const out = []
+      let cur = null
+      for (const b of pageBlocks) {
+        if (b.type === 'header') {
+          cur = { si: b.si, title: sections.value[b.si].title, questions: [] }
+          out.push(cur)
+        } else if (b.type === 'question') {
+          if (!cur || cur.si !== b.si) {
+            cur = { si: b.si, title: '', questions: [] }
+            out.push(cur)
+          }
+          cur.questions.push({ number: b.number, title: b.q.title || '', imageUrl: b.q.diagramImageUrl || '' })
+        }
+      }
+      return { sections: out.map(s => ({ title: s.title, questions: s.questions })) }
+    })
+  }
+}
 
 async function printExam() {
   try {
     const { useAuthStore } = await import('@/store/auth')
     const token = useAuthStore().token
-    const memRes = await fetch('/api/v1/user/membership', { headers: { 'Authorization': token ? `Bearer ${token}` : '' } })
-    const mem = await memRes.json().catch(() => ({}))
+    // 走统一 http（响应拦截器已解包 { code, message, data }），原来裸 fetch 拿的是外层对象，
+    // mem.active 永远是 undefined，导致会员也被判成非会员
+    const mem = await http.get('/user/membership', { silent: true }).catch(() => null)
     if (!mem?.active) {
       await ElMessageBox.confirm('出卷导出 PDF 为会员专享功能，开通会员后即可使用。是否前往开通？', '会员专享', { confirmButtonText:'去开通', cancelButtonText:'取消', type:'warning' })
         .then(() => router.push('/teacher/recharge'))
       return
     }
-    const payload = {
-      title: pages.value[0].title || '数学试卷',
-      pages: pages.value.map(p => ({
-        sections: p.sections.map(s => ({
-          title: s.title,
-          questions: s.questions.map(q => ({ title: q.title || '', imageUrl: q.diagramImageUrl || '' }))
-        }))
-      }))
-    }
+    const payload = buildPdfPayload()
     const res = await fetch('/api/v1/teacher/exam-builder/export-pdf', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': token ? `Bearer ${token}` : '' },
@@ -308,6 +396,8 @@ onMounted(async () => {
   if (presets.value.length) { currentPreset.value = presets.value[0].name; applyPreset(presets.value[0].name) }
   try { const r = await getKnowledgePoints({ subject:'math', pageSize:200 }); kps.value = r.list||[] } catch {}
   try { const r = await getTeacherQuestions({ subject:'math', pageSize:200 }); questions.value = (r.list||[]).map(q => ({...q})); for (const q of questions.value) { if (q.title) q._titleHtml = await renderMarkdown(q.title) } } catch {}
+  nextTick(measureBlocks)
+  if (document.fonts?.ready) document.fonts.ready.then(() => measureBlocks()).catch(() => {})
 })
 </script>
 
@@ -333,22 +423,26 @@ onMounted(async () => {
 .eps-header:focus{background:rgba(99,102,241,.06)}
 .eps-meta{display:flex;gap:16px;justify-content:center;font-size:14px;color:#555;align-items:center;margin-bottom:24px}
 .page-del{flex-shrink:0;margin-left:auto}
-.eps-section{margin-bottom:20px;border-radius:6px;padding:8px;transition:background .15s;cursor:pointer}
-.eps-section.focused{background:rgba(99,102,241,.05);box-shadow:0 0 0 2px rgba(99,102,241,.15)}
-.epss-head{font-size:15px;font-weight:700;margin-bottom:8px;outline:none;padding:4px}
-.epss-head:focus{background:rgba(99,102,241,.06)}
+/* 流式排版：页面内容由内容块按真实高度贪心分页而来 */
+.eb-flow{display:flex;flex-direction:column}
+.eb-measure{position:absolute;left:-99999px;top:0;width:634px;display:flex;flex-direction:column;font-family:SimSun,serif;color:#333;visibility:hidden;pointer-events:none}
+.epss-block{border-radius:6px;transition:background .15s;cursor:pointer}
+.epss-block.focused{background:rgba(99,102,241,.05);box-shadow:0 0 0 2px rgba(99,102,241,.15)}
+.epss-head-block{padding:4px;margin-top:12px;margin-bottom:10px}
+.epss-head-block .epss-head{margin-bottom:4px;padding:0}
+.epss-head{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700;padding:4px}
+.epss-head-title{outline:none;padding:2px 4px;border-radius:4px}
+.epss-head-title:focus{background:rgba(99,102,241,.06)}
 .epss-count{font-size:11px;color:var(--text-muted);font-weight:400}
 .epss-full{font-size:11px;color:#EF4444;font-weight:600;margin-left:6px}
-.eps-section.full{opacity:.55}
-.epss-questions{min-height:40px}
 .epss-q{display:flex;align-items:flex-start;gap:4px;margin-bottom:8px;font-size:14px;line-height:1.8;padding:4px;border-radius:4px;position:relative}
 .epss-q:hover{background:rgba(99,102,241,.04)}
 .epss-q-num{font-weight:600;flex-shrink:0}
-.epss-q-main{flex:1;min-width:0}
+.epss-q-main{flex:1;min-width:0;padding-right:22px}
 .epss-q-text{outline:none;min-height:1em}
 .epss-q-text:focus{background:rgba(99,102,241,.06);border-radius:4px}
 .epss-q-img{max-width:200px;max-height:160px;display:block;margin-top:6px;border-radius:6px;border:1px solid var(--color-border)}
-.epss-q-del{visibility:hidden;flex-shrink:0}
+.epss-q-del{visibility:hidden;position:absolute;right:4px;top:4px}
 .epss-q:hover .epss-q-del{visibility:visible}
 .epss-empty{font-size:13px;color:#ccc;text-align:center;padding:12px;border:1px dashed #e0e0e0;border-radius:6px}
 </style>
