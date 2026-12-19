@@ -15,7 +15,7 @@
         </div>
         <div class="pfc-info">
           <div class="pfci-row"><span class="pfci-label">用户名</span><span>{{ user?.username || '-' }}</span></div>
-          <div class="pfci-row"><span class="pfci-label">昵称</span><span>{{ user?.nickname || user?.realName || '-' }}</span></div>
+          <div class="pfci-row"><span class="pfci-label">昵称</span><template v-if="isStudent"><el-input v-model="editNickname" size="small" style="width:160px" placeholder="填写昵称" maxlength="50" @blur="saveNickname" @keyup.enter="saveNickname"/></template><span v-else>{{ user?.nickname || user?.realName || '-' }}</span></div>
           <div class="pfci-row"><span class="pfci-label">UID</span><span class="pfci-uid">{{ uidDisplay }}</span><el-button size="small" text @click="copyUid" style="margin-left:4px">📋</el-button></div>
           <div class="pfci-row"><span class="pfci-label">角色</span><span>{{ roleLabel }}</span></div>
           <div class="pfci-row" v-if="isStudent"><span class="pfci-label">年级</span><el-select v-model="editGrade" size="small" style="width:160px" @change="saveGrade"><el-option v-for="g in grades" :key="g" :label="g" :value="g"/></el-select></div>
@@ -137,6 +137,7 @@ const allSubjects = ['数学','语文','英语','物理','化学','生物','历�
 const grades = ['一年级','二年级','三年级','四年级','五年级','六年级','初一','初二','初三','高一','高二','高三']
 const editSubjects = ref([])
 const editGrade = ref('')
+const editNickname = ref('')
 const editSchool = ref('')
 const editBio = ref('')
 const saving = ref(false)
@@ -171,7 +172,12 @@ async function handleAvatarSaved(blob) {
 }
 
 async function loadProfile() {
-  try { const r = await http.get('/auth/me'); editSubjects.value = r?.subjects || []; editBio.value = r?.bio || ''; editGrade.value = r?.grade || ''; editSchool.value = r?.school || '' } catch {}
+  try {
+    const r = await http.get('/auth/me')
+    editSubjects.value = r?.subjects || []; editBio.value = r?.bio || ''; editGrade.value = r?.grade || ''; editSchool.value = r?.school || ''; editNickname.value = r?.nickname || ''
+    // 同步到 auth.user：管理员在后台改了昵称/姓名后，学生刷新个人中心即可让顶栏和首页问候一起更新
+    if (r && auth.user) auth.setUser({ ...auth.user, ...r })
+  } catch {}
   try { const r = await http.get('/relations', { params: { type: 'teacher_student' } }); relations.value = r?.list || r || [] } catch {}
   try { const r = await http.get('/relations/incoming', { params: { type: 'teacher_student' } }); incoming.value = r?.list || r || [] } catch {}
   try { const r = await http.get('/relations', { params: { type: 'colleague' } }); colleagues.value = r?.list || r || [] } catch {}
@@ -197,6 +203,18 @@ async function saveSchool() {
     await http.put('/auth/profile', { school: s })
     auth.setUser({ ...(auth.user || {}), school: s })
     ElMessage.success('学校已保存')
+  } catch { ElMessage.error('保存失败') }
+}
+
+async function saveNickname() {
+  const n = (editNickname.value || '').trim()
+  if (!n) { ElMessage.warning('昵称不能为空'); return }
+  if (n === (auth.user?.nickname || '')) { editNickname.value = n; return }
+  try {
+    await http.put('/auth/profile', { nickname: n })
+    editNickname.value = n
+    auth.setUser({ ...(auth.user || {}), nickname: n })
+    ElMessage.success('昵称已保存')
   } catch { ElMessage.error('保存失败') }
 }
 

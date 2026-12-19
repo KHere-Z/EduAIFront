@@ -11,8 +11,10 @@
         <el-table-column label="任教学科" min-width="160"><template #default="{row}"><el-tag v-for="s in (row.subjects||[])" :key="s" size="small" style="margin:1px">{{ s }}</el-tag><span v-if="!row.subjects?.length" style="color:var(--text-muted);font-size:12px">未设置</span></template></el-table-column>
         <el-table-column prop="orgName" label="机构" min-width="120"><template #default="{row}">{{ row.orgName || '-' }}</template></el-table-column>
         <el-table-column prop="phone" label="联系方式" width="120"><template #default="{row}">{{ row.phone || '-' }}</template></el-table-column>
+        <el-table-column prop="points" label="智学点" width="80" align="center"><template #default="{row}">{{ row.points ?? 0 }}</template></el-table-column>
+        <el-table-column label="会员" width="140" align="center"><template #default="{row}"><el-tag v-if="row.membershipActive" type="success" size="small">会员·至 {{ (row.membershipExpiresAt||'').slice(0,10) }}</el-tag><el-tag v-else type="info" size="small">非会员</el-tag></template></el-table-column>
         <el-table-column label="学生/课时" width="130"><template #default="{row}">{{ row.studentCount ?? 0 }}名 · {{ row.totalHours ?? 0 }}课时</template></el-table-column>
-        <el-table-column label="操作" width="170" align="center"><template #default="{row}"><el-button size="small" text type="primary" @click="showDetail(row)">详情</el-button><el-button size="small" text type="primary" @click="editTeacher(row)">编辑</el-button><el-button size="small" text type="danger" @click="del(row)">删除</el-button></template></el-table-column>
+        <el-table-column label="操作" width="250" align="center"><template #default="{row}"><el-button size="small" text type="primary" @click="showDetail(row)">详情</el-button><el-button size="small" text type="primary" @click="editTeacher(row)">编辑</el-button><el-button size="small" text type="primary" @click="openAssets(row)">点数/会员</el-button><el-button size="small" text type="danger" @click="del(row)">删除</el-button></template></el-table-column>
       </el-table>
       <div class="tp-pagination" v-if="total > pageSize">
         <el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" layout="total, prev, pager, next" background @current-change="load"/>
@@ -51,6 +53,8 @@
         <el-table :data="selectedDetail.students" size="small" class="mt-lg"><el-table-column prop="studentName" label="姓名"/><el-table-column label="科目"><template #default="{row}"><el-tag v-for="s in (row.subjects||[])" :key="s" size="small" style="margin:1px">{{ s }}</el-tag></template></el-table-column><el-table-column prop="hoursLeft" label="课时" width="80"/><el-table-column prop="grade" label="年级" width="80"/></el-table>
       </div>
     </el-dialog>
+
+    <AdminUserAssetsDialog v-model="showAssets" :user="assetsUser" @saved="load"/>
   </div>
 </template>
 <script setup>
@@ -58,12 +62,18 @@ import { ref, reactive, onMounted } from 'vue'
 import { Search, Plus } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getAdminTeachers, getAdminTeacher, createAdminTeacher, updateAdminTeacher, deleteAdminTeacher } from '@/api/common/admin'
+import AdminUserAssetsDialog from '@/components/AdminUserAssetsDialog.vue'
 
 const subjectList = ['语文','数学','英语','物理','化学','生物','历史','政治','地理']
 const search = ref(''); const showForm = ref(false); const showDlg = ref(false); const saving = ref(false)
 const editingId = ref(null); const selectedTeacher = ref(null); const selectedDetail = ref(null)
 const teachers = ref([]); const loading = ref(false); const page = ref(1); const pageSize = ref(20); const total = ref(0)
 const form = reactive({ realName:'', username:'', password:'', title:'', subjectIds:[], orgName:'', phone:'' })
+const showAssets = ref(false); const assetsUser = ref(null)
+function openAssets(row) {
+  assetsUser.value = { userId: row.userId, name: row.realName || row.username, points: row.points, membershipActive: row.membershipActive, membershipExpiresAt: row.membershipExpiresAt }
+  showAssets.value = true
+}
 
 async function load() {
   loading.value = true

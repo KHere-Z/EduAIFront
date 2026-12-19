@@ -19,7 +19,7 @@
             <img v-if="auth.user?.avatar" :src="auth.user.avatar" class="tp-photo" alt="" />
             <template v-else>{{ userInitial }}</template>
           </span>
-          <span class="tp-name">{{ auth.user?.realName || '同学' }}</span>
+          <span class="tp-name">{{ auth.user?.nickname || auth.user?.realName || '同学' }}</span>
           <span class="tp-arrow">▾</span>
         </span>
         <span class="logout-btn" @click="logout"><el-icon><SwitchButton /></el-icon> 退出</span>
@@ -60,8 +60,8 @@ const route = useRoute(); const router = useRouter(); const auth = useAuthStore(
 const pointsStore = usePointsStore()
 const memberStore = useMembershipStore()
 onMounted(() => { pointsStore.refresh(); memberStore.refresh() })
-const userInitial = computed(() => (auth.user?.realName || '同')[0])
-const avatarColor = computed(() => hashColor(auth.user?.realName || '同学'))
+const userInitial = computed(() => (auth.user?.nickname || auth.user?.realName || '同')[0])
+const avatarColor = computed(() => hashColor(auth.user?.nickname || auth.user?.realName || '同学'))
 function hashColor(s) { const h = (s||'').split('').reduce((a,c)=>a+c.charCodeAt(0),0); return `hsl(${h%360},60%,58%)` }
 
 // 背景主题切换（默认 / 花语 / 蒲公英）

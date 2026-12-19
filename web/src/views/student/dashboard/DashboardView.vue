@@ -2,7 +2,7 @@
   <div class="dash">
     <div class="welcome">
       <div class="w-emoji">🌟</div>
-      <h1>Hi, {{ auth.user?.realName || '同学' }}!</h1>
+      <h1>Hi, {{ auth.user?.nickname || auth.user?.realName || '同学' }}!</h1>
       <p>今天也要加油学习哦～</p>
       <div class="streak-wrap" @click="showCheckin = true">
         <div class="streak-btn" :class="{bounce: justChecked}">
