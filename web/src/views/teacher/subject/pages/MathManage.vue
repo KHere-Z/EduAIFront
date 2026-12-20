@@ -284,7 +284,8 @@ function imgUrl(url) {
     // 过滤 data:image/png;base64 这种无实际数据的残缺 URL
     return url.includes(',') ? url : ''
   }
-  if (url.startsWith('http')) return url
+  // http 地址也交给 resolveStaticUrl：COS 桶域名会改写成同源 /cos-images/，避免 canvas 跨域
+  if (url.startsWith('http')) return resolveStaticUrl(url)
   // 相对路径（/uploads/xxx 等）→ 由反代处理
   if (url.startsWith('/9j/') || url.startsWith('iVBOR')) return 'data:image/jpeg;base64,' + url
   if (url.startsWith('/')) return resolveStaticUrl(url)
@@ -738,7 +739,7 @@ function confirmCrop(){
   c.getContext('2d').drawImage(img,cropRect.x*sx,cropRect.y*sy,cropRect.w*sx,cropRect.h*sy,0,0,c.width,c.height)
   let dataUrl
   // 详情入口裁的是服务器上的原图，若它是跨域绝对地址，画布被污染，toDataURL 会抛 SecurityError
-  try { dataUrl=c.toDataURL('image/png') } catch { ElMessage.error('原图跨域，无法在前端裁剪，请改用「上传配图」'); return }
+  try { dataUrl=c.toDataURL('image/png') } catch (e) { console.error('[MathManage] confirmCrop toDataURL 失败（画布被跨域图片污染）', e); ElMessage.error('原图跨域，无法在前端裁剪，请改用「上传配图」'); return }
   if(cropTarget.value==='detail'){
     if(!currentQ.value) return
     // 与「上传配图」同一语义：先改内存，点「保存修改」才提交

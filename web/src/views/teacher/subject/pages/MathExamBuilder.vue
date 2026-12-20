@@ -265,7 +265,8 @@ async function addToPaper(q) {
 function imgUrl(url) {
   if (!url) return ''
   if (url.startsWith('data:')) return url
-  if (url.startsWith('http')) return url
+  // http 地址也交给 resolveStaticUrl：COS 桶域名会改写成同源 /cos-images/
+  if (url.startsWith('http')) return resolveStaticUrl(url)
   if (url.startsWith('/')) return resolveStaticUrl(url)
   return url
 }

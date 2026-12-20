@@ -84,7 +84,8 @@ const showPreview = ref(false); const preview = ref('')
 function imgUrl(url) {
   if (!url) return ''
   if (url.startsWith('data:')) return url.includes(',') ? url : ''
-  if (url.startsWith('http')) return url
+  // http 地址也交给 resolveStaticUrl：COS 桶域名会改写成同源 /cos-images/
+  if (url.startsWith('http')) return resolveStaticUrl(url)
   // 相对路径（/uploads/xxx 等）→ 由反代处理
   if (url.startsWith('/9j/')||url.startsWith('iVBOR')) return 'data:image/jpeg;base64,'+url
   if (url.startsWith('/')) return resolveStaticUrl(url)

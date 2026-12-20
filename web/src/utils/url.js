@@ -8,8 +8,17 @@ export const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1'
  * - 绝对地址（http/https）或 data:/blob: 原样返回
  * - 相对路径拼上 VITE_UPLOAD_BASE（默认空 → 保持相对，由反代处理）
  */
+// 腾讯云 COS 桶域名 → 由 Nginx 同源反代 /cos-images/，避免 canvas 跨域被污染
+// 注意：新增 COS 桶或换地域时需同步 nginx 的 location ^~ /cos-images/ 配置
+export const COS_PUBLIC_HOSTS = [
+  'https://eduai-images-1463651080.cos.ap-shanghai.myqcloud.com',
+  'http://eduai-images-1463651080.cos.ap-shanghai.myqcloud.com'
+]
+
 export function resolveStaticUrl(url) {
   if (!url) return url
+  const cosHost = COS_PUBLIC_HOSTS.find((h) => url.startsWith(h))
+  if (cosHost) return '/cos-images' + url.slice(cosHost.length)
   if (/^https?:\/\//i.test(url) || url.startsWith('data:') || url.startsWith('blob:')) return url
   const base = import.meta.env.VITE_UPLOAD_BASE || ''
   return base + url
