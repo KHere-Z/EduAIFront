@@ -231,21 +231,20 @@
               </div>
             </div>
 
-            <!-- ── 查看老师解析 ── -->
+            <!-- ── 查看老师解析 / 查看AI解析 ── -->
             <div class="fs-ta-area">
               <div class="fs-submit-row">
                 <el-button type="primary" size="large" @click="toggleFsTeacher">👨‍🏫 查看老师解析</el-button>
+                <el-button type="primary" plain size="large" @click="showFsAnswer = !showFsAnswer">🤖 查看AI解析</el-button>
               </div>
               <div v-if="showFsTeacher" class="fs-ta-box">
                 <div v-if="fsTaHtml" class="rd-text fs-ta-text" v-html="fsTaHtml" @click="onTaImageClick"></div>
                 <div v-else class="fs-ta-empty">老师暂未上传解析</div>
               </div>
-            </div>
-
-            <!-- ── 解析区域（可展开） ── -->
-            <div class="fs-answer" v-if="showFsAnswer && fsQuestion.solution">
-              <div class="fsa-title">💡 答案解析</div>
-              <div class="d-solution" v-html="fsSolutionHtml"></div>
+              <div v-if="showFsAnswer" class="fs-ta-box">
+                <div v-if="fsQuestion.solution" class="rd-text fs-ai-text" v-html="fsSolutionHtml"></div>
+                <div v-else class="fs-ta-empty">暂无 AI 解答</div>
+              </div>
             </div>
 
             <!-- ── 底部操作栏（原有功能保留） ── -->
@@ -778,7 +777,13 @@ function fsGoNext() {
 /* 查看老师解析 */
 .fs-ta-area { background: rgba(255,255,255,.8); border-radius: 16px; padding: 4px 20px 16px; flex-shrink: 0; }
 .fs-ta-box { margin-top: 4px; max-height: 46vh; overflow-y: auto; }
-.fs-ta-text { background: #FFF8E1; white-space: normal; margin-bottom: 0; }
+.fs-ta-text { background: #FFF8E1; white-space: normal; margin-bottom: 0; padding: 12px 16px 12px 26px; }
+.fs-ai-text { background: #F0FDF4; white-space: normal; margin-bottom: 0; padding: 12px 16px 12px 26px; }
+/* 全局 reset 把 ol/ul padding 清零了，导致序号跑出卡片左侧，这里补回缩进并让内容整体右移一点 */
+.fs-ta-box .rd-text :deep(ol), .fs-ta-box .rd-text :deep(ul) { padding-left: 18px; margin: 4px 0; }
+.fs-ta-box .rd-text :deep(li) { margin-bottom: 4px; }
+.fs-ta-box .rd-text :deep(p) { margin: 4px 0; }
+.fs-ta-box .rd-text :deep(.katex-display) { margin: 8px 0; overflow-x: auto; overflow-y: hidden; }
 .fs-ta-empty { text-align: center; color: #999; font-size: 13px; padding: 14px 0; }
 
 /* AI 批改结果 */
