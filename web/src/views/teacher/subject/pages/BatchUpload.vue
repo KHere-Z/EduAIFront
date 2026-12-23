@@ -152,6 +152,18 @@
                 </el-select>
               </el-popover>
 
+              <!-- 年级悬浮框（每题单独选择） -->
+              <el-popover placement="bottom" width="220" trigger="click">
+                <template #reference>
+                  <span class="kp-chip" :class="{ filled: q.gradeLevel }">
+                    {{ q.gradeLevel || '📚 年级' }}
+                  </span>
+                </template>
+                <el-select v-model="q.gradeLevel" placeholder="选择本题年级" style="width:100%">
+                  <el-option v-for="g in gradeOptions" :key="g" :label="g" :value="g" />
+                </el-select>
+              </el-popover>
+
               <!-- 解析悬浮按钮 -->
               <el-popover placement="bottom" width="340" trigger="click">
                 <template #reference>
@@ -201,6 +213,7 @@ import pdfjsWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.js?url'
 const pdfjsLib = pdfjsImport.getDocument ? pdfjsImport : (pdfjsImport.default || pdfjsImport)
 
 const questionTypes = ['选择题', '填空题', '计算题', '解答题']
+const gradeOptions = ['三年级·上学期','三年级·下学期','四年级·上学期','四年级·下学期','五年级·上学期','五年级·下学期','六年级·上学期','六年级·下学期','初一·上学期','初一·下学期','初二·上学期','初二·下学期','初三·上学期','初三·下学期','高一·上学期','高一·下学期','高二·上学期','高二·下学期','高三·上学期','高三·下学期']
 
 const router = useRouter()
 function goBack() {
@@ -356,6 +369,7 @@ async function ocrPage(page) {
         editing: false,
         _textHtml: '',
         questionType: '选择题',
+        gradeLevel: '',
         kpIds: [],
         diagram: '',
         diagramCrop: imgBlock ? bboxToPct(imgBlock.bbox, W, H) : null,
@@ -372,7 +386,7 @@ async function ocrPage(page) {
       pages.value[pageIndex].questions = [{
         id: 'p' + pageIndex + '-0', pageIndex,
         bbox: { x: 0, y: 0, w: 100, h: 100 },
-        text: data.text, questionType: '选择题', kpIds: [],
+        text: data.text, questionType: '选择题', gradeLevel: '', kpIds: [],
         editing: false, _textHtml: '',
         diagram: '', diagramCrop: null,
         cropRect: { x: 0, y: 0, w: 0, h: 0 }, cropActive: false,
@@ -616,12 +630,13 @@ async function submitBatch() {
   const selected = allQuestions.value.filter(q => q.selected)
   if (!selected.length) { ElMessage.warning('请先勾选要添加的题目'); return }
   if (uploadType.value === 'WRONG' && !batchStudentId.value) { ElMessage.warning('请选择错题所属学生'); return }
+  const missingGrade = selected.filter(q => !q.gradeLevel)
+  if (missingGrade.length) { ElMessage.warning(`还有 ${missingGrade.length} 道题未选择年级，请先在每题卡片上选择年级`); return }
   try { await ElMessageBox.confirm(`确认将 ${selected.length} 道题添加到题库？`, '批量入库', { confirmButtonText: '确认添加', cancelButtonText: '取消', type: 'info' }) } catch (e) { return }
   submitting.value = true
   let ok = 0, fail = 0
   for (const q of selected) {
     try {
-      const firstKp = kps.value.find(k => q.kpIds.includes(k.id))
       // 原题图：按蓝框从页面图上截一张。批量流程没有单题上传那张「整道题的照片」，
       // 蓝框是这里唯一能代表「这道题」的区域（也是老师能拖框修正的那个）。
       const originalImageUrl = await cropQuestionRegion(pages.value[q.pageIndex], q)
@@ -633,7 +648,7 @@ async function submitBatch() {
         shared: shared.value,
         title: stripBase64Images(q.text),
         difficulty: 'MEDIUM',
-        gradeLevel: firstKp?.gradeLevel || '',
+        gradeLevel: q.gradeLevel,
         knowledgePointIds: q.kpIds.join(','),
         originalImageUrl,
         diagramImageUrl: q.diagram,
