@@ -378,7 +378,8 @@ function updateFsMastery() {
 }
 
 // ═══════════ 原有逻辑 ═══════════
-// 题目本身基本不标 gradeLevel，年级信息挂在知识点上：按 knowledgePointIds → 知识点的 gradeLevel 映射筛
+// 题目现在自带 gradeLevel（老师上传/详情里选定的年级），优先按题目自身年级筛；
+// 老数据没有 gradeLevel 时，退回按知识点的 gradeLevel 映射筛
 const kpGradeById = ref({})
 const kpGradeByName = ref({})
 async function loadKpGrades() {
@@ -401,6 +402,8 @@ onMounted(loadKpGrades)
 // 一道题可能挂多个知识点、跨多个年级：任一知识点命中所选年级即算命中
 function qGradeLevels(q) {
   const set = new Set()
+  // 题目自身已有年级：以它为准
+  if (q.gradeLevel) { set.add(q.gradeLevel); return set }
   const ids = String(q.knowledgePointIds || '').split(',').map(s => s.trim()).filter(Boolean)
   for (const id of ids) { const g = kpGradeById.value[id]; if (g) set.add(g) }
   if (!set.size) {
@@ -408,8 +411,6 @@ function qGradeLevels(q) {
       for (const g of (kpGradeByName.value[n] || [])) set.add(g)
     }
   }
-  // 兜底：老数据 / 示例数据里题目自带年级
-  if (!set.size && q.gradeLevel) set.add(q.gradeLevel)
   return set
 }
 const allKps = computed(() => [...new Set(questions.value.flatMap(q=>q.kpNames||[]))].sort())
