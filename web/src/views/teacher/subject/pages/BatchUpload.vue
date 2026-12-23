@@ -24,21 +24,29 @@
       </div>
     </div>
 
-    <!-- 上传区 -->
+    <!-- 上传区：文本框直接粘贴图片为主，文件选择按钮补充 PDF -->
     <div v-if="!pages.length" class="bu-upload">
-      <el-upload
-        drag
-        :auto-upload="false"
-        :show-file-list="false"
-        multiple
-        accept=".pdf,image/*"
-        :on-change="onFileChange"
+      <el-input
+        v-model="pasteBox"
+        type="textarea"
+        :rows="8"
         :disabled="processing"
-      >
-        <div class="bu-upload-icon">📄</div>
-        <div class="bu-upload-text">拖拽 PDF 或图片到此处，或<em>点击选择</em></div>
-        <div class="bu-upload-tip">仅支持 .pdf / 图片文件，PDF 自动分页识别</div>
-      </el-upload>
+        placeholder="直接在这里粘贴题目图片（Ctrl+V），可连续粘贴多张；也可以点击下方按钮选择图片或 PDF 文件"
+        @paste="onUploadPaste"
+      />
+      <div class="bu-upload-actions">
+        <el-upload
+          :auto-upload="false"
+          :show-file-list="false"
+          multiple
+          accept=".pdf,image/*"
+          :on-change="onFileChange"
+          :disabled="processing"
+        >
+          <el-button type="primary" :loading="processing">📁 选择图片 / PDF 文件</el-button>
+        </el-upload>
+        <span class="bu-upload-tip">支持直接粘贴图片；PDF 通过文件选择上传（自动分页识别）</span>
+      </div>
     </div>
 
     <!-- 处理中 -->
@@ -281,6 +289,21 @@ function getImageDims(url) {
 }
 
 // ===== 文件处理入口 =====
+const pasteBox = ref('')
+async function onUploadPaste(e) {
+  const items = e.clipboardData?.items || []
+  const files = []
+  for (const item of items) {
+    if (item.kind === 'file' && item.type.startsWith('image/')) {
+      const f = item.getAsFile()
+      if (f) files.push(f)
+    }
+  }
+  if (!files.length) return // 不是图片（比如粘文本），保持文本框默认行为
+  e.preventDefault()
+  pasteBox.value = ''
+  for (const f of files) await onFileChange({ raw: f })
+}
 async function onFileChange(f) {
   const raw = f?.raw
   if (!raw) return
@@ -677,10 +700,11 @@ function resetAll() {
 .bu-shared { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
 
 .bu-upload { max-width: 700px; margin: 40px auto; }
+.bu-upload-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
 .bu-upload-icon { font-size: 48px; color: var(--color-primary); margin: 8px 0; }
 .bu-upload-text { font-size: 14px; color: var(--text-primary); }
 .bu-upload-text em { color: var(--color-primary); font-style: normal; }
-.bu-upload-tip { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+.bu-upload-tip { font-size: 12px; color: var(--text-muted); margin-top: 0; }
 .bu-processing { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 40px; color: var(--color-primary); font-size: 14px; }
 
 .bu-layout { display: flex; gap: 16px; align-items: stretch; }
