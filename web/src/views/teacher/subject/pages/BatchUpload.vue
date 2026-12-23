@@ -13,7 +13,10 @@
           <el-radio-button value="NEW">新题</el-radio-button>
           <el-radio-button value="WRONG">错题</el-radio-button>
         </el-radio-group>
-        <el-select v-if="uploadType === 'WRONG'" v-model="batchStudentId" placeholder="错题学生" style="width:150px">
+        <el-select v-model="batchGradeLevel" placeholder="年级·学期（整批统一）" style="width:180px">
+          <el-option v-for="g in gradeOptions" :key="g" :label="g" :value="g" />
+        </el-select>
+        <el-select v-if="uploadType === 'WRONG'" v-model="batchStudentIds" multiple collapse-tags clearable placeholder="错题学生（可多选）" style="width:220px">
           <el-option v-for="s in studentList" :key="s.studentId" :label="s.studentName" :value="s.studentId" />
         </el-select>
         <span v-if="uploadType === 'WRONG' && !studentList.length" class="bu-shared">还没有关联学生，学生需先用你的 UID 关联</span>
@@ -21,21 +24,29 @@
       </div>
     </div>
 
-    <!-- 上传区 -->
+    <!-- 上传区：文本框直接粘贴图片为主，文件选择按钮补充 PDF -->
     <div v-if="!pages.length" class="bu-upload">
-      <el-upload
-        drag
-        :auto-upload="false"
-        :show-file-list="false"
-        multiple
-        accept=".pdf,image/*"
-        :on-change="onFileChange"
+      <el-input
+        v-model="pasteBox"
+        type="textarea"
+        :rows="8"
         :disabled="processing"
-      >
-        <div class="bu-upload-icon">📄</div>
-        <div class="bu-upload-text">拖拽 PDF 或图片到此处，或<em>点击选择</em></div>
-        <div class="bu-upload-tip">仅支持 .pdf / 图片文件，PDF 自动分页识别</div>
-      </el-upload>
+        placeholder="直接在这里粘贴题目图片（Ctrl+V），可连续粘贴多张；也可以点击下方按钮选择图片或 PDF 文件"
+        @paste="onUploadPaste"
+      />
+      <div class="bu-upload-actions">
+        <el-upload
+          :auto-upload="false"
+          :show-file-list="false"
+          multiple
+          accept=".pdf,image/*"
+          :on-change="onFileChange"
+          :disabled="processing"
+        >
+          <el-button type="primary" :loading="processing">📁 选择图片 / PDF 文件</el-button>
+        </el-upload>
+        <span class="bu-upload-tip">支持直接粘贴图片；PDF 通过文件选择上传（自动分页识别）</span>
+      </div>
     </div>
 
     <!-- 处理中 -->
@@ -152,18 +163,6 @@
                 </el-select>
               </el-popover>
 
-              <!-- 年级悬浮框（每题单独选择） -->
-              <el-popover placement="bottom" width="220" trigger="click">
-                <template #reference>
-                  <span class="kp-chip" :class="{ filled: q.gradeLevel }">
-                    {{ q.gradeLevel || '📚 年级' }}
-                  </span>
-                </template>
-                <el-select v-model="q.gradeLevel" placeholder="选择本题年级" style="width:100%">
-                  <el-option v-for="g in gradeOptions" :key="g" :label="g" :value="g" />
-                </el-select>
-              </el-popover>
-
               <!-- 解析悬浮按钮 -->
               <el-popover placement="bottom" width="340" trigger="click">
                 <template #reference>
@@ -224,7 +223,8 @@ function goBack() {
 const uploadType = ref('NEW')      // NEW | WRONG
 const shared = ref(true)
 const studentList = ref([])        // 已通过 UID 关联到我的学生
-const batchStudentId = ref(null)   // 错题归属学生（选错题时必填，整批同一人）
+const batchStudentIds = ref([])    // 错题归属学生（可多选，整批同一组学生）
+const batchGradeLevel = ref('')    // 整批统一年级（同一批题目同一个年级）
 const processing = ref(false)
 const processedCount = ref(0)
 const totalPages = ref(0)
@@ -289,6 +289,21 @@ function getImageDims(url) {
 }
 
 // ===== 文件处理入口 =====
+const pasteBox = ref('')
+async function onUploadPaste(e) {
+  const items = e.clipboardData?.items || []
+  const files = []
+  for (const item of items) {
+    if (item.kind === 'file' && item.type.startsWith('image/')) {
+      const f = item.getAsFile()
+      if (f) files.push(f)
+    }
+  }
+  if (!files.length) return // 不是图片（比如粘文本），保持文本框默认行为
+  e.preventDefault()
+  pasteBox.value = ''
+  for (const f of files) await onFileChange({ raw: f })
+}
 async function onFileChange(f) {
   const raw = f?.raw
   if (!raw) return
@@ -369,7 +384,6 @@ async function ocrPage(page) {
         editing: false,
         _textHtml: '',
         questionType: '选择题',
-        gradeLevel: '',
         kpIds: [],
         diagram: '',
         diagramCrop: imgBlock ? bboxToPct(imgBlock.bbox, W, H) : null,
@@ -386,7 +400,7 @@ async function ocrPage(page) {
       pages.value[pageIndex].questions = [{
         id: 'p' + pageIndex + '-0', pageIndex,
         bbox: { x: 0, y: 0, w: 100, h: 100 },
-        text: data.text, questionType: '选择题', gradeLevel: '', kpIds: [],
+        text: data.text, questionType: '选择题', kpIds: [],
         editing: false, _textHtml: '',
         diagram: '', diagramCrop: null,
         cropRect: { x: 0, y: 0, w: 0, h: 0 }, cropActive: false,
@@ -629,12 +643,12 @@ function stripBase64Images(text) {
 async function submitBatch() {
   const selected = allQuestions.value.filter(q => q.selected)
   if (!selected.length) { ElMessage.warning('请先勾选要添加的题目'); return }
-  if (uploadType.value === 'WRONG' && !batchStudentId.value) { ElMessage.warning('请选择错题所属学生'); return }
-  const missingGrade = selected.filter(q => !q.gradeLevel)
-  if (missingGrade.length) { ElMessage.warning(`还有 ${missingGrade.length} 道题未选择年级，请先在每题卡片上选择年级`); return }
+  if (!batchGradeLevel.value) { ElMessage.warning('请先选择年级'); return }
+  if (uploadType.value === 'WRONG' && !batchStudentIds.value.length) { ElMessage.warning('请选择错题所属学生'); return }
   try { await ElMessageBox.confirm(`确认将 ${selected.length} 道题添加到题库？`, '批量入库', { confirmButtonText: '确认添加', cancelButtonText: '取消', type: 'info' }) } catch (e) { return }
   submitting.value = true
   let ok = 0, fail = 0
+  const studentIds = uploadType.value === 'WRONG' ? [...batchStudentIds.value] : []
   for (const q of selected) {
     try {
       // 原题图：按蓝框从页面图上截一张。批量流程没有单题上传那张「整道题的照片」，
@@ -643,16 +657,16 @@ async function submitBatch() {
       await uploadTeacherQuestion({
         subject: 'math',
         type: uploadType.value,
-        studentId: uploadType.value === 'WRONG' ? batchStudentId.value : null,
+        studentId: studentIds[0] ?? null,
+        studentIds,
         questionType: q.questionType,
         shared: shared.value,
         title: stripBase64Images(q.text),
         difficulty: 'MEDIUM',
-        gradeLevel: q.gradeLevel,
+        gradeLevel: batchGradeLevel.value,
         knowledgePointIds: q.kpIds.join(','),
         originalImageUrl,
         diagramImageUrl: q.diagram,
-        solution: stripBase64Images(q.analysis),
         teacherAnalysis: stripBase64Images(q.analysis),
         teacherAnalysisImage: q.analysisImage || '',
         diagramStatus: q.diagram ? 'MANUAL' : 'NONE',
@@ -686,10 +700,11 @@ function resetAll() {
 .bu-shared { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
 
 .bu-upload { max-width: 700px; margin: 40px auto; }
+.bu-upload-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
 .bu-upload-icon { font-size: 48px; color: var(--color-primary); margin: 8px 0; }
 .bu-upload-text { font-size: 14px; color: var(--text-primary); }
 .bu-upload-text em { color: var(--color-primary); font-style: normal; }
-.bu-upload-tip { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+.bu-upload-tip { font-size: 12px; color: var(--text-muted); margin-top: 0; }
 .bu-processing { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 40px; color: var(--color-primary); font-size: 14px; }
 
 .bu-layout { display: flex; gap: 16px; align-items: stretch; }

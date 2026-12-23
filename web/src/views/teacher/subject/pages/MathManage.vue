@@ -56,7 +56,7 @@
           <span style="margin-left:12px;font-size:12px;color:#666">共享 <el-switch v-model="upShared" size="small" style="margin-left:4px"/></span>
         </el-form-item>
             <el-form-item label="错题学生" v-if="upType==='WRONG'">
-              <el-select v-model="upStudentId" placeholder="选择学生" style="width:100%">
+              <el-select v-model="upStudentIds" multiple collapse-tags clearable placeholder="选择学生（可多选）" style="width:100%">
                 <el-option v-for="s in studentList" :key="s.studentId" :label="s.studentName" :value="s.studentId"/>
               </el-select>
               <div v-if="!studentList.length" style="font-size:12px;color:#999;margin-top:4px">还没有关联学生：学生需在「个人中心 → 添加老师」用你的 UID 关联后才会出现在这里</div>
@@ -250,7 +250,7 @@
     </el-dialog>
 
     <el-dialog v-model="showQDetail" title="题目详情" width="820px">
-      <div v-if="currentQ" class="q-detail"><el-row :gutter="20"><el-col :span="12"><h4>📷 原上传图片</h4><div class="img-box"><img v-if="currentQ.originalImageUrl" :src="imgUrl(currentQ.originalImageUrl)" class="detail-img"/><el-empty v-else description="无原图" :image-size="80"/></div><h4 class="mt-lg">🖼 配图</h4><div class="img-box"><img v-if="currentQ.diagramImageUrl" :src="imgUrl(currentQ.diagramImageUrl)" class="detail-img"/><el-empty v-else description="无配图" :image-size="60"/></div><div class="mt-sm" v-if="qIsOwner"><el-upload action="#" :auto-upload="false" :show-file-list="false" accept="image/*" @change="uploadDiagram"><el-button size="small">📁 上传配图</el-button></el-upload><el-button size="small" style="margin-left:8px" @click="openCropQDiagram">✂️ 裁剪原图</el-button></div></el-col><el-col :span="12"><h4>📝 AI 识别</h4><div v-if="!qIsOwner" class="text-box" v-html="currentQ._titleHtml || currentQ.title"></div><template v-else><div v-if="!currentQ._titleEditing"><div class="text-box" v-html="currentQ._titleHtml || currentQ.title"></div><el-button size="small" text type="primary" @click="currentQ._titleEditing=true">✏️ 编辑</el-button></div><div v-else><el-input v-model="currentQ.title" type="textarea" :rows="4" placeholder="编辑题目内容..."/><div style="margin-top:4px"><el-button size="small" type="primary" @click="confirmTitleEdit">✅ 确认</el-button></div></div></template><h4 class="mt-lg">🏷 知识点</h4><el-select v-model="currentQ.kpIds" multiple placeholder="选择" style="width:100%" :disabled="!qIsOwner"><el-option v-for="k in kps" :key="k.id" :label="k.name" :value="k.id"/></el-select><h4 class="mt-lg">📋 题型</h4><el-select v-model="currentQ.questionType" placeholder="选择题型" style="width:100%" :disabled="!qIsOwner"><el-option label="选择题" value="选择题"/><el-option label="填空题" value="填空题"/><el-option label="计算题" value="计算题"/><el-option label="解答题" value="解答题"/></el-select><h4 class="mt-lg">📚 年级</h4><el-select v-model="currentQ.gradeLevel" placeholder="选择年级·学期" style="width:100%" :disabled="!qIsOwner"><el-option v-for="g in grades" :key="g" :label="g" :value="g"/></el-select><h4 class="mt-lg">🔖 来源</h4><el-radio-group v-model="currentQ.type" :disabled="!qIsOwner || currentQ.source==='STUDENT'"><el-radio value="NEW">新题</el-radio><el-radio value="WRONG">错题</el-radio></el-radio-group><template v-if="currentQ.type==='WRONG'"><el-select v-model="currentQ.studentId" placeholder="选择错题学生" style="width:100%;margin-top:8px" :disabled="!qIsOwner || currentQ.source==='STUDENT'"><el-option v-for="s in studentList" :key="s.studentId" :label="s.studentName" :value="s.studentId"/></el-select><div v-if="!studentList.length" style="font-size:12px;color:#999;margin-top:4px">还没有关联学生：学生需在「个人中心 → 添加老师」用你的 UID 关联后才会出现在这里</div></template><h4 class="mt-lg">📊 难度</h4><el-select v-model="currentQ.difficulty" style="width:100%" :disabled="!qIsOwner"><el-option label="简单" value="EASY"/><el-option label="中等" value="MEDIUM"/><el-option label="困难" value="HARD"/></el-select><h4 class="mt-lg">👨‍🏫 老师解析</h4><div v-if="!qIsOwner" class="text-box" v-html="currentQ._taPreview || '暂无解析'" @click="onTaPreviewClick"></div><template v-else><div v-if="!currentQ._taEditing" style="margin-bottom:8px"><div class="text-box" v-html="currentQ._taPreview || '暂无解析'" @click="onTaPreviewClick"></div><el-button size="small" text type="primary" @click="currentQ._taEditing=true">✏️ 编辑</el-button></div><div v-else><el-input v-model="currentQ.teacherAnalysis" type="textarea" :rows="4" placeholder="输入文字解析...（可直接粘贴图片到文本框）" @paste="onTeacherPaste"/><div class="ta-imgs" v-if="(currentQ._taImages||[]).length"><div v-for="(img,i) in currentQ._taImages" :key="i" class="ta-img-item"><img :src="imgUrl(img.url)" @click="previewHw=imgUrl(img.url);showPreviewHw=true"/><span class="ta-img-del" @click.stop="currentQ._taImages.splice(i,1)">✕</span></div></div><div style="margin-top:4px"><el-button size="small" type="primary" @click="confirmTaEdit">✅ 确认</el-button></div></div></template><div v-if="qIsOwner && currentQ.source !== 'STUDENT'" style="margin-top:16px"><span style="font-size:14px;font-weight:600">🌐 共享</span><el-radio-group v-model="currentQ.shared" style="margin-left:8px"><el-radio :value="true">共享</el-radio><el-radio :value="false">私有</el-radio></el-radio-group></div><h4 class="mt-lg">📝 AI解答</h4><div v-if="!qIsOwner" class="text-box"><span v-if="currentQ.solution" v-html="currentQ._solutionHtml || currentQ.solution"></span><span v-else style="color:#999">暂无AI解答</span></div><template v-else><div v-if="!currentQ._solEditing" style="margin-bottom:8px"><div class="text-box" v-if="currentQ.solution" v-html="currentQ._solutionHtml || currentQ.solution"></div><div class="text-box" v-else style="color:#999">暂无AI解答</div><el-button size="small" text type="primary" @click="currentQ._solEditing=true">✏️ 编辑</el-button></div><div v-else><el-input v-model="currentQ.solution" type="textarea" :rows="5" placeholder="输入AI解答内容..."/><div style="margin-top:4px"><el-button size="small" type="primary" @click="confirmSolEdit">✅ 确认</el-button></div></div></template><el-button v-if="qIsOwner" type="primary" size="small" class="mt-lg" @click="saveQDetail">保存修改</el-button></el-col></el-row></div>
+      <div v-if="currentQ" class="q-detail"><el-row :gutter="20"><el-col :span="12"><h4>📷 原上传图片</h4><div class="img-box"><img v-if="currentQ.originalImageUrl" :src="imgUrl(currentQ.originalImageUrl)" class="detail-img"/><el-empty v-else description="无原图" :image-size="80"/></div><h4 class="mt-lg">🖼 配图</h4><div class="img-box"><img v-if="currentQ.diagramImageUrl" :src="imgUrl(currentQ.diagramImageUrl)" class="detail-img"/><el-empty v-else description="无配图" :image-size="60"/></div><div class="mt-sm" v-if="qIsOwner"><el-upload action="#" :auto-upload="false" :show-file-list="false" accept="image/*" @change="uploadDiagram"><el-button size="small">📁 上传配图</el-button></el-upload><el-button size="small" style="margin-left:8px" @click="openCropQDiagram">✂️ 裁剪原图</el-button></div></el-col><el-col :span="12"><h4>📝 AI 识别</h4><div v-if="!qIsOwner" class="text-box" v-html="currentQ._titleHtml || currentQ.title"></div><template v-else><div v-if="!currentQ._titleEditing"><div class="text-box" v-html="currentQ._titleHtml || currentQ.title"></div><el-button size="small" text type="primary" @click="currentQ._titleEditing=true">✏️ 编辑</el-button></div><div v-else><el-input v-model="currentQ.title" type="textarea" :rows="4" placeholder="编辑题目内容..."/><div style="margin-top:4px"><el-button size="small" type="primary" @click="confirmTitleEdit">✅ 确认</el-button></div></div></template><h4 class="mt-lg">🏷 知识点</h4><el-select v-model="currentQ.kpIds" multiple placeholder="选择" style="width:100%" :disabled="!qIsOwner"><el-option v-for="k in kps" :key="k.id" :label="k.name" :value="k.id"/></el-select><h4 class="mt-lg">📋 题型</h4><el-select v-model="currentQ.questionType" placeholder="选择题型" style="width:100%" :disabled="!qIsOwner"><el-option label="选择题" value="选择题"/><el-option label="填空题" value="填空题"/><el-option label="计算题" value="计算题"/><el-option label="解答题" value="解答题"/></el-select><h4 class="mt-lg">📚 年级</h4><el-select v-model="currentQ.gradeLevel" placeholder="选择年级·学期" style="width:100%" :disabled="!qIsOwner"><el-option v-for="g in grades" :key="g" :label="g" :value="g"/></el-select><h4 class="mt-lg">🔖 来源</h4><el-radio-group v-model="currentQ.type" :disabled="!qIsOwner || currentQ.source==='STUDENT'"><el-radio value="NEW">新题</el-radio><el-radio value="WRONG">错题</el-radio></el-radio-group><template v-if="currentQ.type==='WRONG'"><el-select v-model="currentQ.studentIds" multiple collapse-tags clearable placeholder="选择错题学生（可多选）" style="width:100%;margin-top:8px" :disabled="!qIsOwner || currentQ.source==='STUDENT'"><el-option v-for="s in studentList" :key="s.studentId" :label="s.studentName" :value="s.studentId"/></el-select><div v-if="!studentList.length" style="font-size:12px;color:#999;margin-top:4px">还没有关联学生：学生需在「个人中心 → 添加老师」用你的 UID 关联后才会出现在这里</div></template><h4 class="mt-lg">📊 难度</h4><el-select v-model="currentQ.difficulty" style="width:100%" :disabled="!qIsOwner"><el-option label="简单" value="EASY"/><el-option label="中等" value="MEDIUM"/><el-option label="困难" value="HARD"/></el-select><h4 class="mt-lg">👨‍🏫 老师解析</h4><div v-if="!qIsOwner" class="text-box" v-html="currentQ._taPreview || '暂无解析'" @click="onTaPreviewClick"></div><template v-else><div v-if="!currentQ._taEditing" style="margin-bottom:8px"><div class="text-box" v-html="currentQ._taPreview || '暂无解析'" @click="onTaPreviewClick"></div><el-button size="small" text type="primary" @click="currentQ._taEditing=true">✏️ 编辑</el-button></div><div v-else><el-input v-model="currentQ.teacherAnalysis" type="textarea" :rows="4" placeholder="输入文字解析...（可直接粘贴图片到文本框）" @paste="onTeacherPaste"/><div class="ta-imgs" v-if="(currentQ._taImages||[]).length"><div v-for="(img,i) in currentQ._taImages" :key="i" class="ta-img-item"><img :src="imgUrl(img.url)" @click="previewHw=imgUrl(img.url);showPreviewHw=true"/><span class="ta-img-del" @click.stop="currentQ._taImages.splice(i,1)">✕</span></div></div><div style="margin-top:4px"><el-button size="small" type="primary" @click="confirmTaEdit">✅ 确认</el-button></div></div></template><div v-if="qIsOwner && currentQ.source !== 'STUDENT'" style="margin-top:16px"><span style="font-size:14px;font-weight:600">🌐 共享</span><el-radio-group v-model="currentQ.shared" style="margin-left:8px"><el-radio :value="true">共享</el-radio><el-radio :value="false">私有</el-radio></el-radio-group></div><h4 class="mt-lg">📝 AI解答</h4><div v-if="!qIsOwner" class="text-box"><span v-if="currentQ.solution" v-html="currentQ._solutionHtml || currentQ.solution"></span><span v-else style="color:#999">暂无AI解答</span></div><template v-else><div v-if="!currentQ._solEditing" style="margin-bottom:8px"><div class="text-box" v-if="currentQ.solution" v-html="currentQ._solutionHtml || currentQ.solution"></div><div class="text-box" v-else style="color:#999">暂无AI解答</div><el-button size="small" text type="primary" @click="currentQ._solEditing=true">✏️ 编辑</el-button></div><div v-else><el-input v-model="currentQ.solution" type="textarea" :rows="5" placeholder="输入AI解答内容..."/><div style="margin-top:4px"><el-button size="small" type="primary" @click="confirmSolEdit">✅ 确认</el-button></div></div></template><el-button v-if="qIsOwner" type="primary" size="small" class="mt-lg" @click="saveQDetail">保存修改</el-button></el-col></el-row></div>
     </el-dialog>
 
     <el-dialog v-model="showCrop" title="✂️ 截图配图" width="820px" :close-on-click-modal="false" destroy-on-close>
@@ -569,7 +569,10 @@ const filteredQuestions=computed(()=>{
     if(qKpFilter.value&&!q.kpIds.includes(qKpFilter.value))return false
     if(qGradeFilter.value&&q.gradeLevel!==qGradeFilter.value)return false
     if(qTypeFilter.value&&q.type!==qTypeFilter.value)return false
-    if(qTypeFilter.value==='WRONG'&&qStudentFilter.value&&q.studentId!==qStudentFilter.value)return false
+    if(qTypeFilter.value==='WRONG'&&qStudentFilter.value){
+      const sids = (Array.isArray(q.studentIds)&&q.studentIds.length ? q.studentIds : (q.studentId!=null?[q.studentId]:[])).map(String)
+      if(!sids.includes(String(qStudentFilter.value)))return false
+    }
     if(qQuestionType.value&&q.questionType!==qQuestionType.value)return false
     if(qSharedFilter.value!==null&&q.shared!==qSharedFilter.value)return false
     if(qDateFilter.value&&q.createdAt!==qDateFilter.value)return false;return true
@@ -581,13 +584,9 @@ const pagedQuestions=computed(()=>{
   const start=(qPage.value-1)*15; return filteredQuestions.value.slice(start,start+15)
 })
 async function viewQuestion(q){
-  currentQ.value={...q, type:(q.type||'NEW'), studentId:(q.studentId ?? null), kpIds:(q.knowledgePointIds||'').split(',').filter(Boolean).map(Number), shared:(q.source==='STUDENT'?false:(q.shared ?? true)), _taImages: parseImageList(q.teacherAnalysisImage), _taEditing:false, _titleEditing:false, _solEditing:false}
+  currentQ.value={...q, type:(q.type||'NEW'), studentId:(q.studentId ?? null), studentIds:(Array.isArray(q.studentIds)&&q.studentIds.length?[...q.studentIds]:(q.studentId!=null?[q.studentId]:[])), kpIds:(q.knowledgePointIds||'').split(',').filter(Boolean).map(Number), shared:(q.source==='STUDENT'?false:(q.shared ?? true)), _taImages: parseImageList(q.teacherAnalysisImage), _taEditing:false, _titleEditing:false, _solEditing:false}
   if (q.title) currentQ.value._titleHtml = await renderMarkdown(q.title)
   if (q.solution) currentQ.value._solutionHtml = await renderMarkdown(q.solution)
-  // 如果老师解析为空，用 solution 兜底
-  if (!currentQ.value.teacherAnalysis && currentQ.value.solution) {
-    currentQ.value.teacherAnalysis = currentQ.value.solution
-  }
   await previewTeacherAnalysis()
   showQDetail.value=true
 }
@@ -655,12 +654,16 @@ async function saveQDetail(){
   if(!currentQ.value) return
   // 学生错题(source=STUDENT)的来源/归属学生是学生端写入的事实，详情里只读，不发回去
   const canEditType = currentQ.value.source !== 'STUDENT'
-  if(canEditType && currentQ.value.type==='WRONG' && !currentQ.value.studentId){ ElMessage.warning('请选择错题所属学生'); return }
+  if(canEditType && currentQ.value.type==='WRONG' && !(currentQ.value.studentIds||[]).length){ ElMessage.warning('请选择错题所属学生'); return }
   try {
     await updateTeacherQuestion(currentQ.value.id, {
       title: currentQ.value.title,
       ...(QUESTION_TYPES.includes(currentQ.value.questionType) ? { questionType: currentQ.value.questionType } : {}),
-      ...(canEditType ? { type: currentQ.value.type, studentId: currentQ.value.type==='WRONG' ? currentQ.value.studentId : null } : {}),
+      ...(canEditType ? {
+        type: currentQ.value.type,
+        studentId: currentQ.value.type==='WRONG' ? (currentQ.value.studentIds?.[0] ?? null) : null,
+        studentIds: currentQ.value.type==='WRONG' ? [...(currentQ.value.studentIds||[])] : []
+      } : {}),
       shared: currentQ.value.shared,
       knowledgePointIds: (currentQ.value.kpIds||[]).join(','),
       difficulty: currentQ.value.difficulty,
@@ -679,7 +682,7 @@ async function saveQDetail(){
 }
 
 // === 上传题目 ===
-const upType=ref('NEW'); const upQuestionType=ref('选择题'); const upShared=ref(true); const upStudentId=ref(null); const upGradeLevel=ref(''); const upText=ref(''); const upImages=ref([]); const upOcrLoading=ref(false)
+const upType=ref('NEW'); const upQuestionType=ref('选择题'); const upShared=ref(true); const upStudentIds=ref([]); const upGradeLevel=ref(''); const upText=ref(''); const upImages=ref([]); const upOcrLoading=ref(false)
 const upPreviewShow=ref(false); const upPreviewHtml=ref(''); const upRawOcr=ref('')
 const upDifficulty=ref('MEDIUM'); const upKpIds=ref([]);const upDiagramUrl=ref('')
 const upDiagramText=ref('')
@@ -920,11 +923,19 @@ function stripBase64Images(text){
 }
 async function submitUpload(){
   if(!upRawOcr.value.trim()) return
-  if(upType.value==='WRONG'&&!upStudentId.value){ ElMessage.warning('请选择错题所属学生'); return }
+  if(upType.value==='WRONG'&&!upStudentIds.value.length){ ElMessage.warning('请选择错题所属学生'); return }
   if(!upGradeLevel.value){ ElMessage.warning('请选择年级'); return }
-  // 剥离 title/solution 里内嵌的 base64 图（图统一由 originalImageUrl 承载）
+  // 剥离题干里内嵌的 base64 图（题目原图由 originalImageUrl 承载）
   const titleRes = stripBase64Images(upRawOcr.value)
+  // 「上传解析」的内容属于老师解析：文字存 teacherAnalysis，图片存 teacherAnalysisImage（多图换行拼接）
   const solRes = stripBase64Images(upSolRaw.value)
+  const solImgUrls = [...solRes.images]
+  // 还没点 OCR 的解析图片也一起带上，避免上传后丢失
+  for (const img of upSolImages.value) {
+    if (img?.file) solImgUrls.push(await blobToCompressedDataUrl(img.file))
+    else if (img?.url?.startsWith('data:')) solImgUrls.push(img.url)
+  }
+  const teacherAnalysis = solRes.cleaned.replace(/\[图片\]/g, '').trim()
   // 原图转 base64
   let origImg = ''
   if (upImages.value[0]?.file) {
@@ -932,26 +943,25 @@ async function submitUpload(){
       const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsDataURL(upImages.value[0].file)
     })
   }
-  // 文本里剥出的图，若原图位空则补进 originalImageUrl（后端已解码存 URL）
-  if (!origImg) {
-    const extracted = [...titleRes.images, ...solRes.images]
-    if (extracted.length) origImg = extracted[0]
-  }
+  // 题干文本里剥出的图，若原图位空则补进 originalImageUrl（后端已解码存 URL）
+  if (!origImg && titleRes.images.length) origImg = titleRes.images[0]
   try {
     await uploadTeacherQuestion({
       subject:'math', type:upType.value, questionType:upQuestionType.value, shared:upShared.value,
-      studentId: upType.value==='WRONG' ? upStudentId.value : null,
+      studentId: upType.value==='WRONG' ? (upStudentIds.value[0] ?? null) : null,
+      studentIds: upType.value==='WRONG' ? [...upStudentIds.value] : [],
       title:titleRes.cleaned,
       difficulty:upDifficulty.value, gradeLevel:upGradeLevel.value,
       knowledgePointIds:upKpIds.value.join(','),
       originalImageUrl:origImg, diagramImageUrl:upDiagramUrl.value,
-      solution:solRes.cleaned, teacherAnalysis:solRes.cleaned,
+      teacherAnalysis,
+      teacherAnalysisImage: solImgUrls.join('\n'),
       diagramStatus:upDiagramUrl.value?'MANUAL':'NONE'
     })
     ElMessage.success('上传成功'); resetUp(); loadQuestions()
   } catch(e){ ElMessage.error(e.message||'上传失败') }
 }
-function resetUp(){ upText.value=''; upImages.value=[]; upPreviewShow.value=false; upPreviewHtml.value=''; upRawOcr.value=''; upDiagramUrl.value=''; upDiagramText.value=''; upKpIds.value=[]; upStudentId.value=null; upGradeLevel.value=''; upSolText.value=''; upSolImages.value=[]; upSolRaw.value=''; upSolPreview.value='' }
+function resetUp(){ upText.value=''; upImages.value=[]; upPreviewShow.value=false; upPreviewHtml.value=''; upRawOcr.value=''; upDiagramUrl.value=''; upDiagramText.value=''; upKpIds.value=[]; upStudentIds.value=[]; upGradeLevel.value=''; upSolText.value=''; upSolImages.value=[]; upSolRaw.value=''; upSolPreview.value='' }
 watch(upRawOcr, async (v) => { if (v) upPreviewHtml.value = await renderMarkdown(v) })
 </script>
 <style scoped>
